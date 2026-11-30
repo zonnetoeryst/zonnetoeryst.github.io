@@ -166,33 +166,26 @@
     <!-- Floating Cherry Blossom Petals & Leaves Canvas -->
     <canvas id="spring-canvas" class="fixed inset-0 w-full h-full pointer-events-none z-10"></canvas>
 
-    <!-- Top Subtle Header / Status Pill -->
-    <header class="relative z-20 w-full max-w-5xl mx-auto px-4 pt-6 sm:pt-8 flex flex-wrap items-center justify-between gap-3">
-        
-
-        <!-- Interactive Breeze / Celebration Test Controls -->
-        <div class="flex items-center gap-2">
-            <button id="gust-btn" type="button" class="px-3.5 py-1.5 rounded-full bg-white/70 hover:bg-white/95 active:scale-95 transition-all backdrop-blur-md border border-white/80 shadow-sm text-xs sm:text-sm font-medium text-emerald-800 flex items-center gap-1.5 cursor-pointer" title="Stuur een zachte lentebrys door de bloesems">
-                <svg class="w-4 h-4 text-pink-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3" />
-                </svg>
-                <span>Lentebrysje</span>
-            </button>
-            <button id="preview-celebration-btn" type="button" class="px-3.5 py-1.5 rounded-full bg-pink-100/80 hover:bg-pink-200/80 active:scale-95 transition-all backdrop-blur-md border border-pink-200/80 shadow-sm text-xs sm:text-sm font-medium text-pink-900 flex items-center gap-1.5 cursor-pointer" title="Preview wat er gebeurt op 21 maart">
-                <span>Preview Bloesems</span>
-            </button>
-        </div>
-    </header>
 
     <!-- Main Centered Countdown Container -->
     <main class="relative z-20 flex-grow flex items-center justify-center px-4 py-8 sm:py-12">
         
         <section class="glass-panel w-full max-w-4xl rounded-3xl p-6 sm:p-10 md:p-12 text-center relative overflow-hidden">
             
-            <!-- Decorative Corner Botanical SVG Accents -->
+            <div class="inline-flex items-center gap-2 px-4 py-1.5 ">
+            <button id="gust-btn" type="button" class="px-3.5 py-1.5 rounded-full bg-pink-100/80 hover:bg-pink-200/80 active:scale-95 transition-all backdrop-blur-md border border-white/80 shadow-sm text-xs sm:text-sm font-medium text-emerald-800 flex items-center gap-1.5 cursor-pointer" title="Stuur een zachte lentebrys door de bloesems">
+                <svg class="w-4 h-4 text-pink-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3" />
+                </svg>
+                <span>Lentebrysje</span>
+            </button>
+            </div>
 
+            <!-- Decorative Corner Botanical SVG Accents -->
             <div class="inline-flex items-center justify-center w-16 h-16 rounded-full text-pink-600 mb-4 shadow-sm">
                 
+    <!-- Interactive Breeze / Celebration Test Controls -->
+
     <svg viewBox="0 0 800 500" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Opkomende zon zonder gezicht">
       <defs>
         <radialGradient id="zonKern" cx="50%" cy="50%" r="50%">
@@ -239,6 +232,9 @@
                 </svg>
                 <span>21 maart, <span id="target-year-display">2027</span></span>
             </div>
+
+            
+        </div>
 
             <!-- Main Heading -->
             <h1 class="font-serif text-4xl sm:text-6xl md:text-7xl font-bold text-emerald-950 tracking-tight leading-tight mb-3">
@@ -322,7 +318,7 @@
 
     <!-- Footer -->
     <footer class="relative z-20 w-full max-w-5xl mx-auto px-4 pb-6 text-center text-xs sm:text-sm text-emerald-800/70">
-        <iframe data-testid="embed-iframe" style="border-radius:12px" src="https://open.spotify.com/embed/playlist/1PFcbqfMA2ExR8XGqBXf8T?utm_source=generator&theme=1&si=814858835d0b4975" width="100%" height="352" frameBorder="0" allowfullscreen="" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>
+        <iframe data-testid="embed-iframe" style="border-radius:12px" src="https://open.spotify.com/embed/playlist/1mRVG5WHs6EsPHN1aGivZt?utm_source=generator&si=607d14eaa2ff48b6" width="100%" height="352" frameBorder="0" allowfullscreen="" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>
         <p id="local-time-note">Synchronized to your local time zone</p>
     </footer>
 
@@ -350,7 +346,6 @@
 
             // Buttons
             const gustBtn = document.getElementById('gust-btn');
-            const previewCelebrationBtn = document.getElementById('preview-celebration-btn');
             const backToCountdownBtn = document.getElementById('back-to-countdown-btn');
 
             const haikus = [
