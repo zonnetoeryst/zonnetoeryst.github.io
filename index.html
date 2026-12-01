@@ -122,38 +122,23 @@
             animation: shimmer 2.8s infinite;
         }
 
-        .landschap-container {
-      width: 10vw;
-      max-width: 250px;
-    }
+        /* Scroll indicator gentle bounce */
+        @keyframes gentleBounce {
+            0%, 100% { transform: translate(-50%, 0); }
+            50% { transform: translate(-50%, -6px); }
+        }
 
-    /* De lucht kleurt mee van zachte ochtendschemer naar lenteblauw */
-    @keyframes luchtKleur {
-      0%   { background-color: #1B263B; }
-      40%  { background-color: #F4A261; }
-      100% { background-color: #A8DADC; }
-    }
+        .scroll-indicator {
+            animation: gentleBounce 2.5s ease-in-out infinite;
+            transition: opacity 0.4s ease, visibility 0.4s ease;
+        }
 
-    /* De zon stijgt omhoog vanachter de heuvels */
-    @keyframes zonOpkomst {
-      0%   { transform: translateY(190px); }
-      100% { transform: translateY(0); }
-    }
-
-    /* De stralen draaien continu rustig rond */
-    @keyframes stralenDraai {
-      from { transform: rotate(0deg); }
-      to   { transform: rotate(360deg); }
-    }
-
-    .zon-opkomst {
-      animation: zonOpkomst 6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-    }
-
-    .zon-stralen {
-      transform-origin: 400px 260px;
-      animation: stralenDraai 30s linear infinite;
-    }
+        .scroll-indicator.is-hidden {
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+        }
+    
     </style>
 </head>
 <body class="font-sans text-emerald-950 antialiased selection:bg-pink-200 selection:text-emerald-950 flex flex-col justify-between relative">
@@ -194,9 +179,6 @@
                 </svg>
                 <span>21 maart, <span id="target-year-display">2027</span></span>
             </div>
-
-            
-        </div>
 
             <!-- Main Heading -->
             <h1 class="font-serif text-4xl sm:text-6xl md:text-7xl font-bold text-emerald-950 tracking-tight leading-tight mb-3">
@@ -277,6 +259,15 @@
 
         </section>
     </main>
+
+
+    <!-- Floating Scroll Indicator -->
+    <button id="scroll-indicator" type="button" aria-label="Scroll naar beneden" class="scroll-indicator fixed bottom-5 left-1/2 z-30 px-4 py-2 rounded-full bg-white/80 hover:bg-white backdrop-blur-md border border-pink-200/80 shadow-lg text-xs sm:text-sm font-medium text-emerald-900 flex items-center gap-2 cursor-pointer">
+        <span>Lentemuziek</span>
+        <svg class="w-4 h-4 text-pink-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+        </svg>
+    </button>
 
     <!-- Footer -->
     <footer class="relative z-20 w-full max-w-5xl mx-auto px-4 pb-6 text-center text-xs sm:text-sm text-emerald-800/70">
@@ -998,6 +989,38 @@
             }
 
             animateCanvas();
+
+            <!-- Scroll indicator logic -->
+            const scrollIndicator = document.getElementById('scroll-indicator');
+
+            function checkScrollPosition() {
+                const scrollTop = window.scrollY || document.documentElement.scrollTop;
+                const windowHeight = window.innerHeight;
+                const docHeight = document.documentElement.scrollHeight;
+
+                // Hide if page doesn't need scrolling or user is near the bottom
+                const canScroll = docHeight > windowHeight + 20;
+                const isAtBottom = scrollTop + windowHeight >= docHeight - 40;
+
+                if (!canScroll || isAtBottom) {
+                    scrollIndicator.classList.add('is-hidden');
+                } else {
+                    scrollIndicator.classList.remove('is-hidden');
+                }
+            }
+
+            // Smooth scroll to bottom when clicked
+            scrollIndicator.addEventListener('click', () => {
+                window.scrollTo({
+                    top: document.documentElement.scrollHeight,
+                    behavior: 'smooth'
+                });
+            });
+
+            window.addEventListener('scroll', checkScrollPosition, { passive: true });
+            window.addEventListener('resize', checkScrollPosition);
+            checkScrollPosition();
+
         });
     </script>
 </body>
