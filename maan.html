@@ -72,9 +72,75 @@
         input[type="date"]::-webkit-calendar-picker-indicator:hover {
             opacity: 1;
         }
+
+        /* Ensure the main content/moon sits in front of the astronaut */
+        main, .moon-container {
+            position: relative;
+            z-index: 10;
+        }
+
+        /* Astronaut container and drift animation */
+        .astronaut-wrapper {
+            position: fixed;
+            top: 22%;
+            left: -120px;
+            width: 72px;
+            height: 72px;
+            z-index: 1; /* Behind the moon (z-index: 10), above background stars */
+            pointer-events: none; /* Prevents blocking clicks */
+            opacity: 0.85;
+            animation: astronautDrift 45s linear infinite;
+        }
+
+        @keyframes astronautDrift {
+            0% {
+                transform: translate(-120px, 20px) rotate(-12deg) scale(0.85);
+            }
+            25% {
+                transform: translate(30vw, -25px) rotate(8deg) scale(0.9);
+            }
+            50% {
+                transform: translate(60vw, 15px) rotate(-5deg) scale(0.85);
+            }
+            75% {
+                transform: translate(90vw, -20px) rotate(14deg) scale(0.9);
+            }
+            100% {
+                transform: translate(calc(100vw + 140px), 10px) rotate(28deg) scale(0.85);
+            }
+        }
     </style>
 </head>
 <body class="text-slate-100 antialiased selection:bg-indigo-500 selection:text-white flex flex-col justify-between">
+
+    <!-- Drifting Astronaut -->
+    <div class="astronaut-wrapper" aria-hidden="true">
+        <svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <!-- Backpack -->
+            <rect x="26" y="34" width="14" height="28" rx="4" fill="#94A3B8"/>
+            <!-- Tether line -->
+            <path d="M26 48 C 10 55, 5 75, -15 80" stroke="rgba(255,255,255,0.25)" stroke-width="1.5" stroke-dasharray="3 3"/>
+            <!-- Left Arm -->
+            <path d="M36 40 C 24 36, 20 26, 26 20" stroke="#E2E8F0" stroke-width="7" stroke-linecap="round"/>
+            <!-- Legs -->
+            <path d="M42 62 L 36 80 L 29 82" stroke="#CBD5E1" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M52 62 L 58 78 L 65 77" stroke="#F1F5F9" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <!-- Torso -->
+            <rect x="35" y="36" width="24" height="28" rx="9" fill="#F8FAFC"/>
+            <!-- Chest Control Pack -->
+            <rect x="42" y="43" width="11" height="9" rx="2" fill="#CBD5E1"/>
+            <circle cx="45" cy="47.5" r="1.2" fill="#38BDF8"/>
+            <circle cx="50" cy="47.5" r="1.2" fill="#F43F5E"/>
+            <!-- Right Arm -->
+            <path d="M58 41 C 70 44, 74 34, 70 27" stroke="#F8FAFC" stroke-width="7" stroke-linecap="round"/>
+            <!-- Helmet -->
+            <circle cx="48" cy="24" r="14" fill="#F8FAFC"/>
+            <!-- Gold/Dark Visor -->
+            <rect x="41" y="17" width="17" height="12" rx="6" fill="#0F172A"/>
+            <!-- Visor Reflection -->
+            <path d="M45 20 C 48 19, 52 19, 54 21" stroke="#38BDF8" stroke-width="1.8" stroke-linecap="round" opacity="0.8"/>
+        </svg>
+    </div>
 
     <!-- Achtergrond Canvas voor de sterrenhemel -->
     <canvas id="starfield"></canvas>
@@ -600,7 +666,7 @@
             updateUI(currentDate);
         });
     </script>
-    
+
     <!-- Laad het gedeelde menu-script in -->
     <script src="menu.js"></script>
 </body>
