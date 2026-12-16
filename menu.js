@@ -22,6 +22,7 @@ document.addEventListener("DOMContentLoaded", () => {
             display: flex;
             flex-direction: column;
             gap: 5px;
+            mix-blend-mode: difference; /* Automatically inverts against any background */
             transition: opacity 0.2s ease;
         }
         #lw-hamburger:hover {
