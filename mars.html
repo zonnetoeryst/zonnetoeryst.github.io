@@ -1,0 +1,931 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mars Lanceervenster Planner</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #050814;
+            color: #e2e8f0;
+            overflow-x: hidden;
+            margin: 0;
+            padding: 0;
+        }
+        h1, h2, h3, .font-display {
+            font-family: 'Space Grotesk', sans-serif;
+        }
+        /* Glassmorphism panelen */
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.65);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(148, 163, 184, 0.15);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+        }
+        /* Aangepaste range slider */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: transparent;
+            cursor: pointer;
+        }
+        input[type="range"]::-webkit-slider-runnable-track {
+            background: rgba(51, 65, 85, 0.8);
+            height: 6px;
+            border-radius: 999px;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            margin-top: -6px;
+            background: linear-gradient(135deg, #38bdf8, #f97316);
+            height: 18px;
+            width: 18px;
+            border-radius: 50%;
+            box-shadow: 0 0 12px rgba(249, 115, 22, 0.6);
+            border: 2px solid #fff;
+            transition: transform 0.15s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+        }
+        input[type="range"]::-moz-range-track {
+            background: rgba(51, 65, 85, 0.8);
+            height: 6px;
+            border-radius: 999px;
+        }
+        input[type="range"]::-moz-range-thumb {
+            background: linear-gradient(135deg, #38bdf8, #f97316);
+            height: 18px;
+            width: 18px;
+            border-radius: 50%;
+            box-shadow: 0 0 12px rgba(249, 115, 22, 0.6);
+            border: 2px solid #fff;
+        }
+        /* Datumkiezer donker thema */
+        input[type="date"] {
+            color-scheme: dark;
+        }
+        /* Canvas container */
+        #solarCanvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+        /* Score gauge animatie */
+        .gauge-circle {
+            transition: stroke-dashoffset 0.35s ease, stroke 0.35s ease;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col bg-[#050814] text-slate-100 selection:bg-orange-500/30 selection:text-orange-200">
+
+    <!-- Hoofdheader -->
+    <header class="w-full px-4 sm:px-6 lg:px-8 pt-5 pb-3 max-w-7xl mx-auto flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 z-10">
+        <div>
+            <div class="flex items-center gap-2.5">
+                <span class="inline-flex h-3 w-3 rounded-full bg-orange-500 shadow-[0_0_12px_#f97316] animate-pulse"></span>
+                <h1 class="text-xl sm:text-2xl lg:text-3xl font-bold tracking-tight text-white">
+                    Mars <span class="text-transparent bg-clip-text bg-gradient-to-r from-orange-400 to-amber-300">Lanceervenster</span> Planner
+                </h1>
+            </div>
+            <p class="text-xs sm:text-sm text-slate-400 mt-0.5">
+                Live heliocentrische positie van Aarde &amp; Mars en optimale Hohmann-transferbaan
+            </p>
+        </div>
+        <div class="flex items-center gap-2 text-xs text-slate-300 bg-slate-900/70 border border-slate-800 px-3 py-1.5 rounded-full self-start sm:self-auto">
+            <span class="w-2 h-2 rounded-full bg-sky-400"></span> Aarde
+            <span class="w-2 h-2 rounded-full bg-orange-500 ml-2"></span> Mars
+            <span class="w-2 h-2 rounded-full bg-amber-300 ml-2"></span> Zon
+        </div>
+    </header>
+
+    <!-- Hoofdinhoud: Desktop 2 kolommen, Mobiel onder elkaar -->
+    <main class="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-8 grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start z-10">
+
+        <!-- Linkerkolom: Visuele Zonnestelsel Simulatie -->
+        <section class="lg:col-span-7 xl:col-span-8 flex flex-col gap-4">
+            <div class="glass-panel rounded-3xl relative overflow-hidden aspect-square sm:aspect-[4/3] lg:aspect-auto lg:h-[580px] flex flex-col">
+                <!-- Overlay legenda linksboven in canvas -->
+                <div class="absolute top-4 left-4 right-4 flex flex-wrap items-center justify-between gap-2 pointer-events-none z-10">
+                    <div class="bg-slate-950/75 backdrop-blur-md border border-slate-700/50 rounded-2xl px-3.5 py-2 text-xs sm:text-sm flex items-center gap-3 shadow-lg">
+                        <div>
+                            <span class="text-slate-400 block text-[10px] uppercase tracking-wider">Geselecteerde datum</span>
+                            <span id="canvasDateLabel" class="font-display font-semibold text-white">17 dec 2026</span>
+                        </div>
+                        <div class="h-6 w-px bg-slate-700/60"></div>
+                        <div>
+                            <span class="text-slate-400 block text-[10px] uppercase tracking-wider">Fasehoek</span>
+                            <span id="canvasAngleLabel" class="font-display font-semibold text-amber-300">0.0°</span>
+                        </div>
+                    </div>
+
+                    <button id="toggleTransferBtn" class="pointer-events-auto bg-slate-950/75 hover:bg-slate-800/90 backdrop-blur-md border border-emerald-500/40 text-emerald-300 rounded-2xl px-3 py-1.5 text-xs font-medium transition-all flex items-center gap-1.5 shadow-lg">
+                        <span id="transferDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                        Hohmann-baan: Aan
+                    </button>
+                </div>
+
+                <!-- Het interactieve HTML5 Canvas -->
+                <canvas id="solarCanvas"></canvas>
+
+                <!-- Subtiele schaal/uitleg onderin canvas -->
+                <div class="absolute bottom-3 left-4 right-4 flex flex-wrap items-center justify-between gap-2 pointer-events-none text-[11px] text-slate-400">
+                    <span class="bg-slate-950/60 px-2.5 py-1 rounded-full border border-slate-800/80">
+                        Schaal: 1 AU (Aarde) = 149,6 mln km &bull; Mars = 1,52 AU
+                    </span>
+                    <span class="bg-slate-950/60 px-2.5 py-1 rounded-full border border-slate-800/80 hidden sm:inline-block">
+                        Omloop: Aarde 365,25 d &bull; Mars 686,98 d
+                    </span>
+                </div>
+            </div>
+
+            <!-- Infopaneel / Uitleg onder de simulatie -->
+            <div class="glass-panel rounded-3xl p-5 sm:p-6">
+                <h2 class="text-base sm:text-lg font-display font-semibold text-white mb-2 flex items-center gap-2">
+                    <svg class="w-5 h-5 text-orange-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                    </svg>
+                    Wat betekent deze positie?
+                </h2>
+                <p id="dynamicExplanation" class="text-sm text-slate-300 leading-relaxed mb-3">
+                    De huidige onderlinge stand wordt berekend...
+                </p>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-slate-700/50 text-xs text-slate-400">
+                    <div class="bg-slate-900/50 rounded-2xl p-3 border border-slate-800/60">
+                        <strong class="text-slate-200 block mb-1">Waarom elke ~26 maanden?</strong>
+                        De Aarde draait sneller om de Zon dan Mars. Ongeveer elke 780 dagen haalt de Aarde Mars in (synodische periode). Alleen rond dat moment liggen de banen gunstig voor een lancering.
+                    </div>
+                    <div class="bg-slate-900/50 rounded-2xl p-3 border border-slate-800/60">
+                        <strong class="text-slate-200 block mb-1">Hohmann-transferbaan (~44° hoek)</strong>
+                        Om zo min mogelijk brandstof te verbruiken, vliegt een raket in een ellipsbaan naar de plek waar Mars <em>straks</em> is. Daarom moet Mars bij vertrek ongeveer <strong>44° vóór</strong> de Aarde staan.
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Rechterkolom: Opportuniteitsscore, Statistieken & Datumbediening -->
+        <aside class="lg:col-span-5 xl:col-span-4 flex flex-col gap-4">
+
+            <!-- Opportuniteitsscore Kaart -->
+            <div class="glass-panel rounded-3xl p-5 sm:p-6">
+                <div class="flex items-center justify-between gap-4">
+                    <div>
+                        <span class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Lanceeropportuniteit</span>
+                        <h2 id="statusLabel" class="text-xl sm:text-2xl font-display font-bold mt-1 text-emerald-400">
+                            Gunstig
+                        </h2>
+                        <p id="statusSubtext" class="text-xs text-slate-400 mt-1">
+                            Dicht bij de optimale fasehoek van +44°
+                        </p>
+                    </div>
+
+                    <!-- Circulaire Score Gauge -->
+                    <div class="relative w-24 h-24 shrink-0 flex items-center justify-center">
+                        <svg class="w-full h-full -rotate-90" viewBox="0 0 100 100">
+                            <circle cx="50" cy="50" r="42" fill="none" stroke="rgba(51,65,85,0.6)" stroke-width="8"></circle>
+                            <circle id="gaugeProgress" class="gauge-circle" cx="50" cy="50" r="42" fill="none" stroke="#10b981" stroke-width="8" stroke-linecap="round" stroke-dasharray="263.89" stroke-dashoffset="0"></circle>
+                        </svg>
+                        <div class="absolute inset-0 flex flex-col items-center justify-center">
+                            <span id="scoreValue" class="text-2xl font-display font-bold text-white leading-none">85%</span>
+                            <span class="text-[9px] uppercase tracking-widest text-slate-400 mt-0.5">Score</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Kerngegevens Grid -->
+                <div class="grid grid-cols-2 gap-2.5 mt-5">
+                    <div class="bg-slate-900/70 border border-slate-800/80 rounded-2xl p-3">
+                        <span class="text-[11px] text-slate-400 block">Afstand Aarde – Mars</span>
+                        <span id="distKm" class="text-base sm:text-lg font-display font-semibold text-white mt-0.5 block">124,5 mln km</span>
+                        <span id="distAu" class="text-[11px] text-sky-400 font-medium">0,83 AU</span>
+                    </div>
+
+                    <div class="bg-slate-900/70 border border-slate-800/80 rounded-2xl p-3">
+                        <span class="text-[11px] text-slate-400 block">Fasehoek (Aarde–Zon–Mars)</span>
+                        <span id="phaseAngle" class="text-base sm:text-lg font-display font-semibold text-amber-300 mt-0.5 block">+44,0°</span>
+                        <span id="phaseDesc" class="text-[11px] text-slate-400">Mars vóór Aarde</span>
+                    </div>
+
+                    <div class="bg-slate-900/70 border border-slate-800/80 rounded-2xl p-3">
+                        <span class="text-[11px] text-slate-400 block">Geschatte reistijd</span>
+                        <span id="travelTime" class="text-base sm:text-lg font-display font-semibold text-white mt-0.5 block">8,5 mnd</span>
+                        <span class="text-[11px] text-slate-400">~259 dagen (Hohmann)</span>
+                    </div>
+
+                    <div class="bg-slate-900/70 border border-slate-800/80 rounded-2xl p-3">
+                        <span class="text-[11px] text-slate-400 block">Brandstof / Delta-V</span>
+                        <span id="fuelEfficiency" class="text-base sm:text-lg font-display font-semibold text-emerald-400 mt-0.5 block">Laag</span>
+                        <span id="deltaVHint" class="text-[11px] text-slate-400">~3,6 km/s (ideaal)</span>
+                    </div>
+                </div>
+
+                <!-- Volgend optimaal venster banner -->
+                <div class="mt-3.5 bg-gradient-to-r from-orange-500/15 to-amber-500/10 border border-orange-500/30 rounded-2xl p-3.5 flex items-center justify-between gap-3">
+                    <div>
+                        <span class="text-[10px] uppercase tracking-wider text-orange-300 font-semibold block">Volgend optimaal venster</span>
+                        <span id="nextWindowDate" class="text-sm font-display font-semibold text-white">12 november 2026</span>
+                        <span id="nextWindowDays" class="text-xs text-orange-200/80 block">Over 0 dagen</span>
+                    </div>
+                    <button id="jumpWindowBtn" class="shrink-0 bg-orange-500 hover:bg-orange-400 active:scale-95 text-slate-950 font-semibold text-xs px-3 py-2 rounded-xl transition-all shadow-[0_0_15px_rgba(249,115,22,0.35)]">
+                        Spring erheen
+                    </button>
+                </div>
+            </div>
+
+            <!-- Datumselectie & Bediening Kaart -->
+            <div class="glass-panel rounded-3xl p-5 sm:p-6 flex flex-col gap-4">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-sm font-display font-semibold uppercase tracking-wider text-slate-300">
+                        Tijd &amp; Bediening
+                    </h3>
+                    <button id="todayBtn" class="text-xs font-medium text-sky-400 hover:text-sky-300 bg-sky-500/10 hover:bg-sky-500/20 border border-sky-500/30 px-2.5 py-1 rounded-lg transition-colors">
+                        Vandaag
+                    </button>
+                </div>
+
+                <!-- Datumkiezer -->
+                <div>
+                    <label for="datePicker" class="block text-xs text-slate-400 mb-1.5">Kies een specifieke datum</label>
+                    <input type="date" id="datePicker" min="2024-01-01" max="2032-12-31"
+                        class="w-full bg-slate-900/90 border border-slate-700/80 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-orange-500/60 focus:border-orange-500">
+                </div>
+
+                <!-- Tijdlijn Slider (2024 - 2032) -->
+                <div>
+                    <div class="flex items-center justify-between text-xs text-slate-400 mb-1.5">
+                        <span>Tijdlijn (2024 – 2032)</span>
+                        <span id="sliderYearBadge" class="text-slate-200 font-medium">dec 2026</span>
+                    </div>
+                    <input type="range" id="timeSlider" min="0" max="3287" value="1081" class="w-full">
+                    <div class="flex justify-between text-[10px] text-slate-500 mt-1 px-0.5">
+                        <span>2024</span>
+                        <span>2026</span>
+                        <span>2028</span>
+                        <span>2030</span>
+                        <span>2032</span>
+                    </div>
+                </div>
+
+                <!-- Animatie afspeelknoppen & snelheid -->
+                <div class="pt-2 border-t border-slate-700/50 flex flex-col gap-3">
+                    <div class="flex items-center gap-2">
+                        <button id="playPauseBtn" class="flex-1 bg-slate-800 hover:bg-slate-700 border border-slate-600/60 text-white font-medium text-sm py-2.5 px-4 rounded-xl transition-all flex items-center justify-center gap-2 active:scale-[0.98]">
+                            <svg id="playIcon" class="w-4 h-4 text-orange-400" fill="currentColor" viewBox="0 0 24 24">
+                                <path d="M8 5v14l11-7z"/>
+                            </svg>
+                            <span id="playPauseText">Speel animatie af</span>
+                        </button>
+                    </div>
+
+                    <div class="flex items-center justify-between gap-2 text-xs text-slate-400">
+                        <span>Snelheid:</span>
+                        <div class="flex items-center gap-1 bg-slate-900/80 p-1 rounded-xl border border-slate-800">
+                            <button data-speed="15" class="speed-btn px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors text-slate-300 hover:text-white">0,5x</button>
+                            <button data-speed="40" class="speed-btn px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors bg-orange-500/20 text-orange-300 border border-orange-500/30">1x</button>
+                            <button data-speed="100" class="speed-btn px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors text-slate-300 hover:text-white">2,5x</button>
+                            <button data-speed="220" class="speed-btn px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors text-slate-300 hover:text-white">5x</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </aside>
+    </main>
+
+    <script>
+        (function() {
+            // --- 1. Astronomische Constanten & Referentie ---
+            // J2000.0 epoch: 1 januari 2000, 12:00 UTC
+            const J2000_MS = Date.UTC(2000, 0, 1, 12, 0, 0);
+            const MS_PER_DAY = 86400000;
+            const AU_IN_MLN_KM = 149.59787;
+
+            // Standaard startdatum: 17 december 2026 (vandaag)
+            const DEFAULT_DATE = new Date(Date.UTC(2026, 11, 17, 12, 0, 0));
+            const MIN_DATE = new Date(Date.UTC(2024, 0, 1, 12, 0, 0));
+            const MAX_DATE = new Date(Date.UTC(2032, 11, 31, 12, 0, 0));
+            const TOTAL_SLIDER_DAYS = Math.round((MAX_DATE - MIN_DATE) / MS_PER_DAY);
+
+            // Optimale fasehoek voor Hohmann-transferbaan naar Mars (Mars ~44.3° vóór Aarde)
+            const OPTIMAL_PHASE_DEG = 44.3;
+
+            // Baangegevens (gemiddelde elementen voor realistische visualisatie & positie)
+            const EARTH = {
+                a: 1.000,               // Halve grote as in AU
+                e: 0.0167,              // Excentriciteit
+                period: 365.256,        // Omlooptijd in dagen
+                L0: 100.464,            // Gemiddelde lengte bij J2000 (graden)
+                perihelion: 102.937     // Lengte van het perihelium (graden)
+            };
+
+            const MARS = {
+                a: 1.5237,              // Halve grote as in AU
+                e: 0.0934,              // Excentriciteit (duidelijk elliptisch)
+                period: 686.980,        // Omlooptijd in dagen
+                L0: 355.453,            // Gemiddelde lengte bij J2000 (graden)
+                perihelion: 336.040     // Lengte van het perihelium (graden)
+            };
+
+            // Statusvariabelen
+            let currentDate = new Date(DEFAULT_DATE.getTime());
+            let isPlaying = false;
+            let animSpeedDaysPerSec = 40;
+            let lastFrameTime = null;
+            let showHohmann = true;
+
+            // Sterrenachtergrond array (eenmalig gegenereerd)
+            const stars = [];
+            for (let i = 0; i < 180; i++) {
+                stars.push({
+                    x: Math.random(),
+                    y: Math.random(),
+                    r: Math.random() * 1.4 + 0.3,
+                    alpha: Math.random() * 0.7 + 0.2,
+                    twinkleSpeed: Math.random() * 0.002 + 0.0005,
+                    phase: Math.random() * Math.PI * 2
+                });
+            }
+
+            // --- 2. DOM Elementen ---
+            const canvas = document.getElementById('solarCanvas');
+            const ctx = canvas.getContext('2d');
+            const datePicker = document.getElementById('datePicker');
+            const timeSlider = document.getElementById('timeSlider');
+            const sliderYearBadge = document.getElementById('sliderYearBadge');
+            const canvasDateLabel = document.getElementById('canvasDateLabel');
+            const canvasAngleLabel = document.getElementById('canvasAngleLabel');
+            const todayBtn = document.getElementById('todayBtn');
+            const playPauseBtn = document.getElementById('playPauseBtn');
+            const playPauseText = document.getElementById('playPauseText');
+            const playIcon = document.getElementById('playIcon');
+            const jumpWindowBtn = document.getElementById('jumpWindowBtn');
+            const toggleTransferBtn = document.getElementById('toggleTransferBtn');
+            const transferDot = document.getElementById('transferDot');
+            const speedBtns = document.querySelectorAll('.speed-btn');
+
+            const statusLabel = document.getElementById('statusLabel');
+            const statusSubtext = document.getElementById('statusSubtext');
+            const gaugeProgress = document.getElementById('gaugeProgress');
+            const scoreValue = document.getElementById('scoreValue');
+            const distKmEl = document.getElementById('distKm');
+            const distAuEl = document.getElementById('distAu');
+            const phaseAngleEl = document.getElementById('phaseAngle');
+            const phaseDescEl = document.getElementById('phaseDesc');
+            const travelTimeEl = document.getElementById('travelTime');
+            const fuelEfficiencyEl = document.getElementById('fuelEfficiency');
+            const deltaVHintEl = document.getElementById('deltaVHint');
+            const nextWindowDateEl = document.getElementById('nextWindowDate');
+            const nextWindowDaysEl = document.getElementById('nextWindowDays');
+            const dynamicExplanationEl = document.getElementById('dynamicExplanation');
+
+            // --- 3. Astronomische Berekeningen (Kepler) ---
+            function degToRad(deg) { return deg * Math.PI / 180; }
+            function radToDeg(rad) { return rad * 180 / Math.PI; }
+            function normalizeDeg(deg) { return ((deg % 360) + 360) % 360; }
+
+            // Bereken heliocentrische positie (x, y in AU, hoek in radialen) voor een planeet op datum d
+            function getPlanetPosition(planet, dateObj) {
+                const daysSinceJ2000 = (dateObj.getTime() - J2000_MS) / MS_PER_DAY;
+                const meanLongitude = normalizeDeg(planet.L0 + (360 / planet.period) * daysSinceJ2000);
+                const meanAnomalyDeg = normalizeDeg(meanLongitude - planet.perihelion);
+                const M = degToRad(meanAnomalyDeg);
+
+                // Benader Excentrische Anomalie (E) met Newton-Raphson (3 iteraties is zeer nauwkeurig voor kleine e)
+                let E = M;
+                for (let i = 0; i < 4; i++) {
+                    E = E - (E - planet.e * Math.sin(E) - M) / (1 - planet.e * Math.cos(E));
+                }
+
+                // Ware anomalie (v) en afstand (r)
+                const v = 2 * Math.atan2(
+                    Math.sqrt(1 + planet.e) * Math.sin(E / 2),
+                    Math.sqrt(1 - planet.e) * Math.cos(E / 2)
+                );
+                const r = planet.a * (1 - planet.e * Math.cos(E));
+                const trueLongitude = v + degToRad(planet.perihelion);
+
+                return {
+                    x: r * Math.cos(trueLongitude),
+                    y: r * Math.sin(trueLongitude),
+                    r: r,
+                    angle: trueLongitude
+                };
+            }
+
+            // Bereken fasehoek: Mars ten opzichte van Aarde (-180° tot +180°)
+            // Positief betekent dat Mars VOOR de Aarde staat in de omloopbaan (tegen de klok in)
+            function getPhaseAngleDeg(earthPos, marsPos) {
+                let diff = radToDeg(marsPos.angle - earthPos.angle);
+                while (diff > 180) diff -= 360;
+                while (diff < -180) diff += 360;
+                return diff;
+            }
+
+            // Vind het eerstvolgende optimale lanceervenster vanaf een gegeven datum
+            function findNextOptimalWindow(fromDate) {
+                let testDate = new Date(fromDate.getTime());
+                let prevErr = 999;
+                for (let i = 0; i < 900; i++) {
+                    const ePos = getPlanetPosition(EARTH, testDate);
+                    const mPos = getPlanetPosition(MARS, testDate);
+                    const phase = getPhaseAngleDeg(ePos, mPos);
+                    const err = Math.abs(phase - OPTIMAL_PHASE_DEG);
+                    if (i > 1 && err < 0.8 && err >= prevErr) {
+                        // Vorige dag was het lokale minimum
+                        const best = new Date(testDate.getTime() - MS_PER_DAY);
+                        return {
+                            date: best,
+                            daysAway: i - 1
+                        };
+                    }
+                    prevErr = err;
+                    testDate = new Date(testDate.getTime() + MS_PER_DAY);
+                }
+                return { date: fromDate, daysAway: 0 };
+            }
+
+            // --- 4. Datum Formatteren (Nederlands) ---
+            function formatDateNL(dateObj, short = false) {
+                return dateObj.toLocaleDateString('nl-NL', {
+                    day: 'numeric',
+                    month: short ? 'short' : 'long',
+                    year: 'numeric',
+                    timeZone: 'UTC'
+                });
+            }
+
+            function formatMonthYearNL(dateObj) {
+                return dateObj.toLocaleDateString('nl-NL', {
+                    month: 'short',
+                    year: 'numeric',
+                    timeZone: 'UTC'
+                });
+            }
+
+            function toISODateInput(dateObj) {
+                const y = dateObj.getUTCFullYear();
+                const m = String(dateObj.getUTCMonth() + 1).padStart(2, '0');
+                const d = String(dateObj.getUTCDate()).padStart(2, '0');
+                return `${y}-${m}-${d}`;
+            }
+
+            // --- 5. UI Updates & Scoreberekening ---
+            function updateDashboard() {
+                const earthPos = getPlanetPosition(EARTH, currentDate);
+                const marsPos = getPlanetPosition(MARS, currentDate);
+                const phaseDeg = getPhaseAngleDeg(earthPos, marsPos);
+
+                // Afstand tussen Aarde en Mars
+                const dx = marsPos.x - earthPos.x;
+                const dy = marsPos.y - earthPos.y;
+                const distAU = Math.sqrt(dx * dx + dy * dy);
+                const distMlnKm = distAU * AU_IN_MLN_KM;
+
+                // Scoreberekening op basis van afwijking t.o.v. +44.3° (Hohmann optimaal)
+                let deltaAngle = phaseDeg - OPTIMAL_PHASE_DEG;
+                while (deltaAngle > 180) deltaAngle -= 360;
+                while (deltaAngle < -180) deltaAngle += 360;
+                const absError = Math.abs(deltaAngle);
+
+                // Gladde scorecurve: 100% bij 0° afwijking, ~0% bij >100° afwijking
+                const rawScore = Math.max(0, Math.min(100, Math.round(100 * Math.pow(Math.cos(degToRad(Math.min(90, absError * 0.9))), 1.7))));
+
+                // Status, kleuren, reistijd en brandstofefficiëntie bepalen
+                let label, subtext, colorHex, fuelText, fuelClass, dvText, travelMonths, explanation;
+
+                if (rawScore >= 85) {
+                    label = 'Optimaal lanceervenster';
+                    subtext = 'Ideale stand voor een Hohmann-transferbaan';
+                    colorHex = '#10b981'; // emerald-500
+                    fuelText = 'Zeer laag';
+                    fuelClass = 'text-emerald-400';
+                    dvText = '~3,6 km/s (ideaal)';
+                    travelMonths = '8,5 mnd';
+                    explanation = `Op ${formatDateNL(currentDate)} staat Mars vrijwel perfect op ${phaseDeg >= 0 ? '+' : ''}${phaseDeg.toFixed(1).replace('.', ',')}° vóór de Aarde. Ruimteagentschappen kiezen exact dit venster omdat een raket met minimale brandstof via een efficiënte ellipsbaan naar Mars kan vliegen.`;
+                } else if (rawScore >= 60) {
+                    label = 'Gunstig';
+                    subtext = 'Goed mogelijk met licht extra brandstofverbruik';
+                    colorHex = '#84cc16'; // lime-500
+                    fuelText = 'Laag – Gemiddeld';
+                    fuelClass = 'text-lime-400';
+                    dvText = '~4,1 km/s';
+                    travelMonths = '8,9 mnd';
+                    explanation = `Op ${formatDateNL(currentDate)} bedraagt de fasehoek ${phaseDeg >= 0 ? '+' : ''}${phaseDeg.toFixed(1).replace('.', ',')}°. Een vertrek is nog steeds goed haalbaar, al is er iets meer brandstof (Delta-V) nodig om het traject bij te sturen ten opzichte van het ideale venster.`;
+                } else if (rawScore >= 30) {
+                    label = 'Matig';
+                    subtext = 'Afwijkende positie, merkbaar hogere kosten';
+                    colorHex = '#f59e0b'; // amber-500
+                    fuelText = 'Hoog';
+                    fuelClass = 'text-amber-400';
+                    dvText = '~5,2 km/s';
+                    travelMonths = '10,2 mnd';
+                    explanation = `De Aarde en Mars staan op ${formatDateNL(currentDate)} niet optimaal uitgelijnd (${phaseDeg >= 0 ? '+' : ''}${phaseDeg.toFixed(1).replace('.', ',')}°). Een lancering zou veel extra brandstof kosten en de vluchtduur aanzienlijk verlengen.`;
+                } else {
+                    label = 'Ongunstig';
+                    subtext = 'Te grote afstand / te veel brandstof nodig';
+                    colorHex = '#ef4444'; // red-500
+                    fuelText = 'Zeer hoog';
+                    fuelClass = 'text-red-400';
+                    dvText = '> 6,5 km/s';
+                    travelMonths = '11+ mnd';
+                    explanation = `Op ${formatDateNL(currentDate)} bevindt Mars zich ver of ongunstig ten opzichte van de Aarde (${distMlnKm.toFixed(1).replace('.', ',')} mln km, fasehoek ${phaseDeg >= 0 ? '+' : ''}${phaseDeg.toFixed(1).replace('.', ',')}°). Het is praktisch en financieel niet realistisch om nu te vertrekken; wacht liever op het eerstvolgende lanceervenster.`;
+                }
+
+                // Update teksten & gauge
+                statusLabel.textContent = label;
+                statusLabel.style.color = colorHex;
+                statusSubtext.textContent = subtext;
+                scoreValue.textContent = `${rawScore}%`;
+
+                const circumference = 2 * Math.PI * 42;
+                const offset = circumference * (1 - rawScore / 100);
+                gaugeProgress.style.strokeDashoffset = offset.toFixed(2);
+                gaugeProgress.style.stroke = colorHex;
+
+                distKmEl.textContent = `${distMlnKm.toFixed(1).replace('.', ',')} mln km`;
+                distAuEl.textContent = `${distAU.toFixed(2).replace('.', ',')} AU`;
+                phaseAngleEl.textContent = `${phaseDeg >= 0 ? '+' : ''}${phaseDeg.toFixed(1).replace('.', ',')}°`;
+                phaseDescEl.textContent = phaseDeg >= 0 ? 'Mars vóór Aarde' : 'Mars achter Aarde';
+                travelTimeEl.textContent = travelMonths;
+                fuelEfficiencyEl.textContent = fuelText;
+                fuelEfficiencyEl.className = `text-base sm:text-lg font-display font-semibold mt-0.5 block ${fuelClass}`;
+                deltaVHintEl.textContent = dvText;
+                dynamicExplanationEl.textContent = explanation;
+
+                // Volgende optimale datum berekenen
+                const nextWin = findNextOptimalWindow(currentDate);
+                nextWindowDateEl.textContent = formatDateNL(nextWin.date);
+                nextWindowDaysEl.textContent = nextWin.daysAway === 0
+                    ? 'Vandaag is optimaal!'
+                    : `Over ${nextWin.daysAway} dagen`;
+                jumpWindowBtn.dataset.targetDate = nextWin.date.getTime();
+
+                // Update datum labels en inputs
+                canvasDateLabel.textContent = formatDateNL(currentDate, true);
+                canvasAngleLabel.textContent = `${phaseDeg >= 0 ? '+' : ''}${phaseDeg.toFixed(1).replace('.', ',')}°`;
+                datePicker.value = toISODateInput(currentDate);
+                sliderYearBadge.textContent = formatMonthYearNL(currentDate);
+
+                const daysFromMin = Math.max(0, Math.min(TOTAL_SLIDER_DAYS, Math.round((currentDate - MIN_DATE) / MS_PER_DAY)));
+                timeSlider.value = daysFromMin;
+
+                // Canvas tekenen
+                drawSolarSystem(earthPos, marsPos, phaseDeg);
+            }
+
+            // --- 6. Canvas Tekenen ---
+            function resizeCanvas() {
+                const parent = canvas.parentElement;
+                if (!parent) return;
+                const dpr = window.devicePixelRatio || 1;
+                const rect = parent.getBoundingClientRect();
+                canvas.width = rect.width * dpr;
+                canvas.height = rect.height * dpr;
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            }
+
+            function drawSolarSystem(earthPos, marsPos, phaseDeg) {
+                const dpr = window.devicePixelRatio || 1;
+                const w = canvas.width / dpr;
+                const h = canvas.height / dpr;
+                const cx = w / 2;
+                const cy = h / 2;
+                // Schaal zodat Mars baan (1.67 AU bij aphelium) altijd mooi past
+                const scale = Math.min(w, h) * 0.44 / 1.72;
+
+                // Achtergrond
+                const bgGrad = ctx.createRadialGradient(cx, cy, 10, cx, cy, Math.max(w, h) * 0.7);
+                bgGrad.addColorStop(0, '#0d152a');
+                bgGrad.addColorStop(0.55, '#070b1a');
+                bgGrad.addColorStop(1, '#03050c');
+                ctx.fillStyle = bgGrad;
+                ctx.fillRect(0, 0, w, h);
+
+                // Twinkelende sterren
+                const now = performance.now();
+                stars.forEach(s => {
+                    const twinkle = 0.65 + 0.35 * Math.sin(now * s.twinkleSpeed + s.phase);
+                    ctx.fillStyle = `rgba(226, 232, 240, ${s.alpha * twinkle})`;
+                    ctx.beginPath();
+                    ctx.arc(s.x * w, s.y * h, s.r, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+
+                // Subtiele gradenring / coördinatenkruis
+                ctx.save();
+                ctx.strokeStyle = 'rgba(148, 163, 184, 0.08)';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(cx - scale * 1.8, cy);
+                ctx.lineTo(cx + scale * 1.8, cy);
+                ctx.moveTo(cx, cy - scale * 1.8);
+                ctx.lineTo(cx, cy + scale * 1.8);
+                ctx.stroke();
+                ctx.restore();
+
+                // Elliptische baan van de Aarde tekenen
+                drawOrbit(EARTH, cx, cy, scale, 'rgba(56, 189, 248, 0.32)', 1.5);
+                // Elliptische baan van Mars tekenen
+                drawOrbit(MARS, cx, cy, scale, 'rgba(249, 115, 22, 0.35)', 1.5);
+
+                // Planetencoördinaten op canvas (y omgekeerd zodat tegen de klok in omhoog/links gaat)
+                const ex = cx + earthPos.x * scale;
+                const ey = cy - earthPos.y * scale;
+                const mx = cx + marsPos.x * scale;
+                const my = cy - marsPos.y * scale;
+
+                // Optionele Hohmann-transferbaan (ellips van huidige Aarde naar verwachte Mars-positie na ~259 dagen)
+                if (showHohmann) {
+                    ctx.save();
+                    ctx.setLineDash([6, 6]);
+                    ctx.strokeStyle = 'rgba(16, 185, 129, 0.65)';
+                    ctx.lineWidth = 2;
+
+                    const r1 = earthPos.r;
+                    const r2 = MARS.a; // Gemiddelde Mars-afstand
+                    const aTransfer = (r1 + r2) / 2;
+                    const eTransfer = (r2 - r1) / (r2 + r1);
+                    const startAngle = earthPos.angle;
+
+                    ctx.beginPath();
+                    const steps = 60;
+                    for (let i = 0; i <= steps; i++) {
+                        const theta = (i / steps) * Math.PI; // Halve ellips (0° -> 180°)
+                        const r = (aTransfer * (1 - eTransfer * eTransfer)) / (1 + eTransfer * Math.cos(theta));
+                        const totalAngle = startAngle + theta;
+                        const px = cx + r * Math.cos(totalAngle) * scale;
+                        const py = cy - r * Math.sin(totalAngle) * scale;
+                        if (i === 0) ctx.moveTo(px, py);
+                        else ctx.lineTo(px, py);
+                    }
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+
+                    // Doelmarkering (aankomstpunt op Mars-baan na 180°)
+                    const arrivalAngle = startAngle + Math.PI;
+                    const ax = cx + r2 * Math.cos(arrivalAngle) * scale;
+                    const ay = cy - r2 * Math.sin(arrivalAngle) * scale;
+                    ctx.beginPath();
+                    ctx.arc(ax, ay, 4.5, 0, Math.PI * 2);
+                    ctx.fillStyle = 'rgba(16, 185, 129, 0.25)';
+                    ctx.fill();
+                    ctx.strokeStyle = '#10b981';
+                    ctx.lineWidth = 1.5;
+                    ctx.stroke();
+                    ctx.restore();
+                }
+
+                // Fasehoek-boog tussen Zon->Aarde en Zon->Mars
+                ctx.save();
+                const arcRadius = Math.min(48, scale * 0.42);
+                const eCanvasAngle = -earthPos.angle;
+                const mCanvasAngle = -marsPos.angle;
+
+                // Richting bepalen voor kleinste boog
+                let diffRad = mCanvasAngle - eCanvasAngle;
+                while (diffRad > Math.PI) diffRad -= Math.PI * 2;
+                while (diffRad < -Math.PI) diffRad += Math.PI * 2;
+                const anticlockwise = diffRad < 0;
+
+                ctx.beginPath();
+                ctx.arc(cx, cy, arcRadius, eCanvasAngle, eCanvasAngle + diffRad, anticlockwise);
+                ctx.strokeStyle = 'rgba(251, 191, 36, 0.75)';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                // Subtiele stralen vanuit Zon naar Aarde en Mars
+                ctx.strokeStyle = 'rgba(56, 189, 248, 0.28)';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(cx, cy);
+                ctx.lineTo(ex, ey);
+                ctx.stroke();
+
+                ctx.strokeStyle = 'rgba(249, 115, 22, 0.28)';
+                ctx.beginPath();
+                ctx.moveTo(cx, cy);
+                ctx.lineTo(mx, my);
+                ctx.stroke();
+                ctx.restore();
+
+                // Verbindingslijn Aarde <-> Mars
+                ctx.save();
+                ctx.setLineDash([4, 5]);
+                ctx.strokeStyle = 'rgba(226, 232, 240, 0.45)';
+                ctx.lineWidth = 1.4;
+                ctx.beginPath();
+                ctx.moveTo(ex, ey);
+                ctx.lineTo(mx, my);
+                ctx.stroke();
+                ctx.restore();
+
+                // Zon tekenen in het midden
+                const sunGlow = ctx.createRadialGradient(cx, cy, 4, cx, cy, 38);
+                sunGlow.addColorStop(0, 'rgba(255, 247, 173, 1)');
+                sunGlow.addColorStop(0.3, 'rgba(251, 191, 36, 0.85)');
+                sunGlow.addColorStop(0.65, 'rgba(249, 115, 22, 0.22)');
+                sunGlow.addColorStop(1, 'rgba(249, 115, 22, 0)');
+                ctx.fillStyle = sunGlow;
+                ctx.beginPath();
+                ctx.arc(cx, cy, 38, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#fef08a';
+                ctx.beginPath();
+                ctx.arc(cx, cy, 13, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Label Zon
+                ctx.fillStyle = 'rgba(254, 240, 138, 0.9)';
+                ctx.font = '600 11px "Space Grotesk", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('ZON', cx, cy + 27);
+
+                // Aarde tekenen (blauw met subtiele gloed)
+                const earthGlow = ctx.createRadialGradient(ex, ey, 2, ex, ey, 20);
+                earthGlow.addColorStop(0, 'rgba(56, 189, 248, 0.8)');
+                earthGlow.addColorStop(1, 'rgba(56, 189, 248, 0)');
+                ctx.fillStyle = earthGlow;
+                ctx.beginPath();
+                ctx.arc(ex, ey, 20, 0, Math.PI * 2);
+                ctx.fill();
+
+                const earthBody = ctx.createRadialGradient(ex - 2, ey - 2, 1, ex, ey, 8.5);
+                earthBody.addColorStop(0, '#7dd3fc');
+                earthBody.addColorStop(0.5, '#0284c7');
+                earthBody.addColorStop(1, '#0c4a6e');
+                ctx.fillStyle = earthBody;
+                ctx.beginPath();
+                ctx.arc(ex, ey, 8.5, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Label Aarde
+                ctx.fillStyle = '#bae6fd';
+                ctx.font = '600 12px "Inter", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('Aarde', ex, ey - 14);
+
+                // Mars tekenen (oranje/rood met subtiele gloed)
+                const marsGlow = ctx.createRadialGradient(mx, my, 2, mx, my, 18);
+                marsGlow.addColorStop(0, 'rgba(249, 115, 22, 0.8)');
+                marsGlow.addColorStop(1, 'rgba(249, 115, 22, 0)');
+                ctx.fillStyle = marsGlow;
+                ctx.beginPath();
+                ctx.arc(mx, my, 18, 0, Math.PI * 2);
+                ctx.fill();
+
+                const marsBody = ctx.createRadialGradient(mx - 2, my - 2, 1, mx, my, 7);
+                marsBody.addColorStop(0, '#fdba74');
+                marsBody.addColorStop(0.5, '#ea580c');
+                marsBody.addColorStop(1, '#7c2d12');
+                ctx.fillStyle = marsBody;
+                ctx.beginPath();
+                ctx.arc(mx, my, 7, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Label Mars
+                ctx.fillStyle = '#fed7aa';
+                ctx.font = '600 12px "Inter", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('Mars', mx, my - 13);
+            }
+
+            function drawOrbit(planet, cx, cy, scale, strokeStyle, lineWidth) {
+                ctx.save();
+                ctx.strokeStyle = strokeStyle;
+                ctx.lineWidth = lineWidth;
+                ctx.beginPath();
+                const steps = 120;
+                for (let i = 0; i <= steps; i++) {
+                    const v = (i / steps) * Math.PI * 2;
+                    const r = (planet.a * (1 - planet.e * planet.e)) / (1 + planet.e * Math.cos(v));
+                    const angle = v + degToRad(planet.perihelion);
+                    const px = cx + r * Math.cos(angle) * scale;
+                    const py = cy - r * Math.sin(angle) * scale;
+                    if (i === 0) ctx.moveTo(px, py);
+                    else ctx.lineTo(px, py);
+                }
+                ctx.closePath();
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            // --- 7. Animatie Loop ---
+            function animateLoop(timestamp) {
+                if (isPlaying) {
+                    if (lastFrameTime !== null) {
+                        const dtSec = (timestamp - lastFrameTime) / 1000;
+                        const deltaDays = dtSec * animSpeedDaysPerSec;
+                        const nextMs = currentDate.getTime() + deltaDays * MS_PER_DAY;
+                        if (nextMs >= MAX_DATE.getTime()) {
+                            currentDate = new Date(MIN_DATE.getTime());
+                        } else {
+                            currentDate = new Date(nextMs);
+                        }
+                    }
+                    lastFrameTime = timestamp;
+                } else {
+                    lastFrameTime = null;
+                }
+                updateDashboard();
+                requestAnimationFrame(animateLoop);
+            }
+
+            // --- 8. Event Listeners ---
+            window.addEventListener('resize', () => {
+                resizeCanvas();
+                updateDashboard();
+            });
+
+            datePicker.addEventListener('change', (e) => {
+                if (!e.target.value) return;
+                const [y, m, d] = e.target.value.split('-').map(Number);
+                currentDate = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
+                updateDashboard();
+            });
+
+            timeSlider.addEventListener('input', (e) => {
+                const days = Number(e.target.value);
+                currentDate = new Date(MIN_DATE.getTime() + days * MS_PER_DAY);
+                updateDashboard();
+            });
+
+            todayBtn.addEventListener('click', () => {
+                currentDate = new Date(DEFAULT_DATE.getTime());
+                updateDashboard();
+            });
+
+            jumpWindowBtn.addEventListener('click', () => {
+                const targetMs = Number(jumpWindowBtn.dataset.targetDate);
+                if (!isNaN(targetMs)) {
+                    isPlaying = false;
+                    updatePlayButtonUI();
+                    currentDate = new Date(targetMs);
+                    updateDashboard();
+                }
+            });
+
+            toggleTransferBtn.addEventListener('click', () => {
+                showHohmann = !showHohmann;
+                if (showHohmann) {
+                    toggleTransferBtn.innerHTML = '<span id="transferDot" class="w-2 h-2 rounded-full bg-emerald-400"></span> Hohmann-baan: Aan';
+                    toggleTransferBtn.classList.replace('border-slate-600/50', 'border-emerald-500/40');
+                    toggleTransferBtn.classList.replace('text-slate-400', 'text-emerald-300');
+                } else {
+                    toggleTransferBtn.innerHTML = '<span id="transferDot" class="w-2 h-2 rounded-full bg-slate-500"></span> Hohmann-baan: Uit';
+                    toggleTransferBtn.classList.replace('border-emerald-500/40', 'border-slate-600/50');
+                    toggleTransferBtn.classList.replace('text-emerald-300', 'text-slate-400');
+                }
+                updateDashboard();
+            });
+
+            function updatePlayButtonUI() {
+                if (isPlaying) {
+                    playPauseText.textContent = 'Pauzeer animatie';
+                    playIcon.innerHTML = '<path d="M6 5h4v14H6zm8 0h4v14h-4z"/>';
+                    playPauseBtn.classList.add('border-orange-500/60', 'bg-orange-500/15');
+                } else {
+                    playPauseText.textContent = 'Speel animatie af';
+                    playIcon.innerHTML = '<path d="M8 5v14l11-7z"/>';
+                    playPauseBtn.classList.remove('border-orange-500/60', 'bg-orange-500/15');
+                }
+            }
+
+            playPauseBtn.addEventListener('click', () => {
+                isPlaying = !isPlaying;
+                updatePlayButtonUI();
+            });
+
+            speedBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    animSpeedDaysPerSec = Number(btn.dataset.speed);
+                    speedBtns.forEach(b => {
+                        b.classList.remove('bg-orange-500/20', 'text-orange-300', 'border', 'border-orange-500/30');
+                        b.classList.add('text-slate-300');
+                    });
+                    btn.classList.add('bg-orange-500/20', 'text-orange-300', 'border', 'border-orange-500/30');
+                    btn.classList.remove('text-slate-300');
+                });
+            });
+
+            // --- 9. Initialisatie ---
+            window.onload = function() {
+                timeSlider.max = TOTAL_SLIDER_DAYS;
+                resizeCanvas();
+                updateDashboard();
+                requestAnimationFrame(animateLoop);
+            };
+        })();
+    </script>
+
+    <!-- Laad het gedeelde menu-script in -->
+    <script src="menu.js"></script>
+</body>
+</html>

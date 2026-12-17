@@ -2,7 +2,8 @@ document.addEventListener("DOMContentLoaded", () => {
     // 1. Jouw pagina's (pas hier eenvoudig aan)
     const menuItems = [
         { naam: "Lentetellen", url: "index.html" },
-        { naam: "Maanfase", url: "maan.html" }
+        { naam: "Maanfase", url: "maan.html" },
+        { naam: "Mars", url: "mars.html" },
     ];
 
     const huidigePagina = window.location.pathname.split("/").pop() || "index.html";
