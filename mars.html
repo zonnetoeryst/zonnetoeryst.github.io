@@ -362,8 +362,6 @@
             const playPauseText = document.getElementById('playPauseText');
             const playIcon = document.getElementById('playIcon');
             const jumpWindowBtn = document.getElementById('jumpWindowBtn');
-            const toggleTransferBtn = document.getElementById('toggleTransferBtn');
-            const transferDot = document.getElementById('transferDot');
             const speedBtns = document.querySelectorAll('.speed-btn');
 
             const statusLabel = document.getElementById('statusLabel');
@@ -866,20 +864,6 @@
                     currentDate = new Date(targetMs);
                     updateDashboard();
                 }
-            });
-
-            toggleTransferBtn.addEventListener('click', () => {
-                showHohmann = !showHohmann;
-                if (showHohmann) {
-                    toggleTransferBtn.innerHTML = '<span id="transferDot" class="w-2 h-2 rounded-full bg-emerald-400"></span> Hohmann-baan: Aan';
-                    toggleTransferBtn.classList.replace('border-slate-600/50', 'border-emerald-500/40');
-                    toggleTransferBtn.classList.replace('text-slate-400', 'text-emerald-300');
-                } else {
-                    toggleTransferBtn.innerHTML = '<span id="transferDot" class="w-2 h-2 rounded-full bg-slate-500"></span> Hohmann-baan: Uit';
-                    toggleTransferBtn.classList.replace('border-emerald-500/40', 'border-slate-600/50');
-                    toggleTransferBtn.classList.replace('text-emerald-300', 'text-slate-400');
-                }
-                updateDashboard();
             });
 
             function updatePlayButtonUI() {
