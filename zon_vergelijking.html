@@ -1,0 +1,967 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Zonsopgang &amp; Zonsondergang vs. 21 december</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        :root {
+            --sun-size: 320px;
+            --sun-z: 105px; /* translateZ voor 3-zijdig prisma */
+            --glow-a: rgba(251, 146, 60, 0.45);
+            --glow-b: rgba(234, 88, 12, 0.25);
+        }
+
+        @media (min-width: 640px) {
+            :root {
+                --sun-size: 360px;
+                --sun-z: 120px;
+            }
+        }
+
+        body {
+            background: radial-gradient(circle at 50% 28%, #2a1d3d 0%, #1e1b4b 38%, #0f172a 78%, #090d16 100%);
+            min-height: 100vh;
+            color: #f8fafc;
+            overflow-x: hidden;
+        }
+
+        .glass-dark {
+            background: rgba(15, 23, 42, 0.62);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(255, 255, 255, 0.09);
+        }
+
+        .tabular {
+            font-variant-numeric: tabular-nums;
+        }
+
+        input[type="date"] {
+            color-scheme: dark;
+        }
+
+        /* 3D Zon-stage & Corona */
+        .sun-stage {
+            position: relative;
+            width: var(--sun-size);
+            height: var(--sun-size);
+            perspective: 1100px;
+            touch-action: pan-y;
+            user-select: none;
+            -webkit-user-select: none;
+            cursor: grab;
+        }
+
+        .sun-stage:active {
+            cursor: grabbing;
+        }
+
+        .sun-corona {
+            position: absolute;
+            inset: -44px;
+            border-radius: 9999px;
+            background: radial-gradient(circle, var(--glow-a) 0%, var(--glow-b) 42%, rgba(0, 0, 0, 0) 72%);
+            filter: blur(18px);
+            transition: background 0.6s ease;
+            pointer-events: none;
+            animation: pulseCorona 6s ease-in-out infinite;
+        }
+
+        @keyframes pulseCorona {
+            0%, 100% { transform: scale(1); opacity: 0.9; }
+            50% { transform: scale(1.06); opacity: 1; }
+        }
+
+        .sun-prism {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            transform-style: preserve-3d;
+            transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        .sun-prism.dragging {
+            transition: none;
+        }
+
+        .sun-face {
+            position: absolute;
+            inset: 0;
+            border-radius: 9999px;
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 2rem 1.75rem;
+            box-shadow:
+                inset 0 0 42px rgba(255, 255, 255, 0.35),
+                inset -18px -22px 48px rgba(124, 45, 18, 0.45),
+                0 0 38px rgba(251, 146, 60, 0.35);
+            border: 1px solid rgba(255, 237, 213, 0.4);
+        }
+
+        .sun-face-rise {
+            transform: rotateY(0deg) translateZ(var(--sun-z));
+            background: radial-gradient(circle at 32% 28%, #fef08a 0%, #fdba74 34%, #f472b6 76%, #9d174d 100%);
+            color: #1e1b4b;
+        }
+
+        .sun-face-set {
+            transform: rotateY(120deg) translateZ(var(--sun-z));
+            background: radial-gradient(circle at 32% 28%, #fef3c7 0%, #fb923c 38%, #ea580c 74%, #7c2d12 100%);
+            color: #fff7ed;
+        }
+
+        .sun-face-len {
+            transform: rotateY(240deg) translateZ(var(--sun-z));
+            background: radial-gradient(circle at 32% 28%, #fef9c3 0%, #fde047 36%, #f59e0b 75%, #b45309 100%);
+            color: #1e1b4b;
+        }
+
+        .sun-face-shadow {
+            text-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+        }
+
+        details > summary {
+            list-style: none;
+        }
+        details > summary::-webkit-details-marker {
+            display: none;
+        }
+    </style>
+</head>
+<body class="antialiased selection:bg-amber-400/40 selection:text-amber-100">
+
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 py-5 sm:py-8 space-y-6">
+
+        <!-- Compacte Header -->
+        <header class="text-center space-y-1.5">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-400/10 border border-amber-300/20 text-amber-200 text-xs font-semibold tracking-wide">
+                <span>☀️</span>
+                <span>Vergelijking met 21 december</span>
+            </div>
+            <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight text-white">
+                Zonsopgang, Zonsondergang &amp; Daglengte
+            </h1>
+            <p class="text-xs sm:text-sm text-slate-300">
+                Op de seconde nauwkeurig t.o.v. de kortste dag van het jaar
+            </p>
+        </header>
+
+        <!-- Compact Bedieningspaneel -->
+        <section class="glass-dark rounded-3xl p-4 sm:p-5 shadow-xl space-y-3.5">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-end">
+                <!-- Locatie -->
+                <div class="lg:col-span-5 space-y-1">
+                    <label for="citySelect" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                        Locatie
+                    </label>
+                    <div class="flex gap-2">
+                        <select id="citySelect" class="w-full rounded-xl bg-slate-900/90 border border-white/15 px-3 py-2 text-sm font-medium text-white focus:outline-none focus:ring-2 focus:ring-amber-400">
+                            <option value="bertem" selected>Bertem / Leuven, België</option>
+                            <option value="brussel">Brussel, België</option>
+                            <option value="antwerpen">Antwerpen, België</option>
+                            <option value="gent">Gent, België</option>
+                            <option value="amsterdam">Amsterdam, Nederland</option>
+                            <option value="utrecht">Utrecht, Nederland</option>
+                            <option value="custom" id="customLocationOption" hidden>Mijn GPS-locatie</option>
+                        </select>
+                        <button id="geoBtn" type="button" title="Gebruik mijn eigen GPS-locatie"
+                            class="shrink-0 inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/30 text-amber-200 px-3 py-2 text-sm font-medium transition active:scale-95">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 2v2m0 16v2m10-10h-2M4 12H2m15.364 5.364l-1.414-1.414M8.05 8.05L6.636 6.636m10.728 0l-1.414 1.414M8.05 15.95l-1.414 1.414M12 8a4 4 0 100 8 4 4 0 000-8z"/>
+                            </svg>
+                            <span class="hidden sm:inline">GPS</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Datum -->
+                <div class="lg:col-span-7 space-y-1">
+                    <label for="dateInput" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                        Datum
+                    </label>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <div class="flex items-center flex-1 min-w-[200px] gap-1.5">
+                            <button id="prevDayBtn" type="button" class="px-2.5 py-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-white/15 text-slate-200 text-xs font-semibold transition active:scale-95">
+                                &larr;
+                            </button>
+                            <input id="dateInput" type="date"
+                                class="flex-1 rounded-xl bg-slate-900/90 border border-white/15 px-3 py-2 text-sm font-medium text-white focus:outline-none focus:ring-2 focus:ring-amber-400">
+                            <button id="nextDayBtn" type="button" class="px-2.5 py-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-white/15 text-slate-200 text-xs font-semibold transition active:scale-95">
+                                &rarr;
+                            </button>
+                        </div>
+                        <div class="flex gap-1.5">
+                            <button id="todayBtn" type="button" class="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition active:scale-95">
+                                Vandaag
+                            </button>
+                            <button id="solsticeBtn" type="button" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-amber-200 border border-white/15 text-xs font-semibold transition active:scale-95">
+                                21 dec
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tijdzone toggle & info -->
+            <div class="pt-3 border-t border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
+                <div class="text-slate-300 flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <span id="selectedDateLabel" class="capitalize font-medium text-amber-100"></span>
+                    <span class="text-slate-500">&bull;</span>
+                    <span id="locationCoords" class="text-slate-400 tabular"></span>
+                </div>
+                <div class="inline-flex rounded-xl bg-slate-950/70 p-1 border border-white/10 self-start sm:self-auto" role="group" aria-label="Klokweergave">
+                    <button id="tzLocalBtn" type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold transition bg-amber-400 text-slate-950 shadow">
+                        Lokale tijd (CET/CEST)
+                    </button>
+                    <button id="tzWinterBtn" type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold transition text-slate-400 hover:text-white">
+                        Vaste wintertijd (CET)
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Statusbericht (vervangt alert) -->
+        <div id="statusToast" class="hidden rounded-xl px-4 py-2.5 text-xs sm:text-sm font-medium border text-center"></div>
+
+        <!-- CENTRALE 3D-ROTERENDE ZON -->
+        <section class="flex flex-col items-center justify-center py-4 sm:py-6 space-y-6">
+            <div class="flex items-center justify-center gap-3 sm:gap-8 w-full">
+                <!-- Pijl links -->
+                <button id="rotateLeftBtn" type="button" aria-label="Vorige kant van de zon"
+                    class="shrink-0 w-10 h-10 sm:w-12 sm:h-12 rounded-full glass-dark hover:bg-white/15 flex items-center justify-center text-amber-200 transition active:scale-90 shadow-lg">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
+                    </svg>
+                </button>
+
+                <!-- 3D Zon -->
+                <div id="sunStage" class="sun-stage shrink-0" aria-label="Interactieve 3D zon. Swipe horizontaal om te draaien.">
+                    <div class="sun-corona"></div>
+                    <div id="sunPrism" class="sun-prism">
+                        <!-- Kant 1: Zonsopgang (0 deg) -->
+                        <div class="sun-face sun-face-rise" data-face="0">
+                            <span class="text-xs font-bold uppercase tracking-widest opacity-80">🌄 Zonsopgang</span>
+                            <div id="sunriseTime" class="mt-2 text-4xl sm:text-5xl font-extrabold tabular tracking-tight leading-none">--:--:--</div>
+                            <span id="sunriseBadge" class="mt-3 px-3 py-1 rounded-full text-xs font-bold bg-indigo-950/15 border border-indigo-950/20">--</span>
+                            <p id="sunriseDiff" class="mt-2 text-sm sm:text-base font-bold leading-snug">--</p>
+                            <p class="mt-3 text-[11px] font-semibold opacity-75">
+                                21 dec <span class="refYearText"></span>: <span id="solsticeSunrise" class="tabular">--:--:--</span> (<span id="sunriseClockTag">CET</span>)
+                            </p>
+                        </div>
+
+                        <!-- Kant 2: Zonsondergang (120 deg) -->
+                        <div class="sun-face sun-face-set sun-face-shadow" data-face="1">
+                            <span class="text-xs font-bold uppercase tracking-widest text-amber-100">🌇 Zonsondergang</span>
+                            <div id="sunsetTime" class="mt-2 text-4xl sm:text-5xl font-extrabold tabular tracking-tight leading-none text-white">--:--:--</div>
+                            <span id="sunsetBadge" class="mt-3 px-3 py-1 rounded-full text-xs font-bold bg-black/25 border border-white/25 text-amber-100">--</span>
+                            <p id="sunsetDiff" class="mt-2 text-sm sm:text-base font-bold leading-snug text-amber-50">--</p>
+                            <p class="mt-3 text-[11px] font-semibold text-amber-100/85">
+                                21 dec <span class="refYearText"></span>: <span id="solsticeSunset" class="tabular">--:--:--</span> (<span id="sunsetClockTag">CET</span>)
+                            </p>
+                        </div>
+
+                        <!-- Kant 3: Totale Daglengte (240 deg) -->
+                        <div class="sun-face sun-face-len" data-face="2">
+                            <span class="text-xs font-bold uppercase tracking-widest opacity-80">☀️ Daglengte</span>
+                            <div id="dayLengthTime" class="mt-2 text-4xl sm:text-5xl font-extrabold tabular tracking-tight leading-none">--:--:--</div>
+                            <span id="dayLengthBadge" class="mt-3 px-3 py-1 rounded-full text-xs font-bold bg-amber-950/15 border border-amber-950/20">--</span>
+                            <p id="dayLengthDiff" class="mt-2 text-sm sm:text-base font-bold leading-snug">--</p>
+                            <p class="mt-3 text-[11px] font-semibold opacity-80">
+                                21 dec: <span id="solsticeDayLength" class="tabular">--:--:--</span> &bull; Middag: <span id="solarNoonText" class="tabular">--:--:--</span>
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Pijl rechts -->
+                <button id="rotateRightBtn" type="button" aria-label="Volgende kant van de zon"
+                    class="shrink-0 w-10 h-10 sm:w-12 sm:h-12 rounded-full glass-dark hover:bg-white/15 flex items-center justify-center text-amber-200 transition active:scale-90 shadow-lg">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Hint & 3 Klikbare Navigatie-pillen -->
+            <div class="flex flex-col items-center gap-2.5">
+                <p class="text-[11px] uppercase tracking-widest text-amber-200/75 font-medium flex items-center gap-1.5">
+                    <span>&larr;</span>
+                    <span>Swipe horizontaal om de zon te draaien</span>
+                    <span>&rarr;</span>
+                </p>
+                <div class="inline-flex flex-wrap justify-center gap-2 p-1.5 rounded-2xl glass-dark">
+                    <button type="button" data-goto="0" class="face-pill px-4 py-1.5 rounded-xl text-xs font-bold transition">
+                        Zonsopgang
+                    </button>
+                    <button type="button" data-goto="1" class="face-pill px-4 py-1.5 rounded-xl text-xs font-bold transition">
+                        Zonsondergang
+                    </button>
+                    <button type="button" data-goto="2" class="face-pill px-4 py-1.5 rounded-xl text-xs font-bold transition">
+                        Daglengte
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Interactieve eigen SVG-grafiek -->
+        <section class="glass-dark rounded-3xl p-5 sm:p-6 shadow-xl space-y-4">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div>
+                    <h2 class="text-base sm:text-lg font-bold text-white">
+                        Verschil in minuten t.o.v. 21 december
+                    </h2>
+                    <p id="chartSubtitle" class="text-xs text-slate-400">
+                        Beweeg met je muis of vinger over de grafiek voor details.
+                    </p>
+                </div>
+                <div class="inline-flex rounded-xl bg-slate-950/70 p-1 border border-white/10 self-start md:self-auto" role="group" aria-label="Grafiekperiode">
+                    <button id="rangeWinterBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition bg-amber-400 text-slate-950 shadow">
+                        Dec–Jan
+                    </button>
+                    <button id="rangeYearBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition text-slate-400 hover:text-white">
+                        Heel jaar
+                    </button>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-medium text-slate-300">
+                <span class="inline-flex items-center gap-1.5">
+                    <span class="w-3 h-1 rounded-full bg-pink-400 inline-block"></span> Zonsopgang
+                </span>
+                <span class="inline-flex items-center gap-1.5">
+                    <span class="w-3 h-1 rounded-full bg-orange-400 inline-block"></span> Zonsondergang
+                </span>
+                <span class="inline-flex items-center gap-1.5">
+                    <span class="w-3 h-1 rounded-full bg-yellow-300 inline-block"></span> Daglengte
+                </span>
+                <span class="inline-flex items-center gap-1.5">
+                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 inline-block"></span> Gekozen datum
+                </span>
+            </div>
+
+            <div class="relative w-full" id="chartWrapper">
+                <svg id="sunChartSvg" class="w-full h-64 sm:h-72 select-none overflow-visible" role="img" aria-label="Grafiek van zonsopgang, zonsondergang en daglengte"></svg>
+                <div id="chartTooltip" class="pointer-events-none hidden absolute z-20 w-56 rounded-2xl bg-slate-950/95 text-white p-3 shadow-2xl border border-white/15 text-xs space-y-1.5">
+                    <div id="ttDate" class="font-bold text-amber-300 border-b border-white/15 pb-1"></div>
+                    <div class="flex justify-between gap-2">
+                        <span class="text-pink-300">Zonsopgang</span>
+                        <span id="ttRise" class="tabular font-semibold"></span>
+                    </div>
+                    <div class="flex justify-between gap-2">
+                        <span class="text-orange-300">Zonsondergang</span>
+                        <span id="ttSet" class="tabular font-semibold"></span>
+                    </div>
+                    <div class="flex justify-between gap-2 pt-1 border-t border-white/10">
+                        <span class="text-yellow-200">Daglengte</span>
+                        <span id="ttLen" class="tabular font-semibold"></span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Inklapbare uitleg over de tijdsvereffening -->
+        <details class="glass-dark rounded-2xl p-4 sm:p-5 text-sm text-slate-300">
+            <summary class="cursor-pointer font-semibold text-amber-200 flex items-center justify-between gap-2">
+                <span>💡 Waarom vallen de vroegste zonsondergang en laatste zonsopgang niet op 21 december?</span>
+                <span class="text-xs text-slate-400">Openen / sluiten</span>
+            </summary>
+            <div class="mt-3 pt-3 border-t border-white/10 leading-relaxed space-y-2 text-xs sm:text-sm">
+                <p>
+                    Door de <em>tijdsvereffening</em> (de licht elliptische baan van de aarde en de schuine aardas) schuift de zonnemiddag in december elke dag iets verder op ten opzichte van onze kloktijd.
+                </p>
+                <p>
+                    Daardoor valt de <strong class="text-orange-300">vroegste zonsondergang</strong> in België en Nederland al rond <strong>12 december</strong>, de <strong class="text-yellow-200">kortste dag</strong> op <strong>21 december</strong>, en de <strong class="text-pink-300">laatste zonsopgang</strong> pas rond <strong>30 december</strong>.
+                </p>
+            </div>
+        </details>
+
+        <footer class="text-center text-[11px] text-slate-500 pb-2">
+            Nauwkeurige lokale berekening volgens het astronomische NOAA-algoritme &bull; Geen externe grafiekbibliotheken.
+        </footer>
+    </div>
+
+    <script>
+        // Voorgedefinieerde steden
+        const CITIES = {
+            bertem:    { name: 'Bertem / Leuven, België', lat: 50.8647, lon: 4.6299, tz: 'Europe/Brussels' },
+            brussel:   { name: 'Brussel, België',         lat: 50.8503, lon: 4.3517, tz: 'Europe/Brussels' },
+            antwerpen: { name: 'Antwerpen, België',       lat: 51.2194, lon: 4.4025, tz: 'Europe/Brussels' },
+            gent:      { name: 'Gent, België',            lat: 51.0543, lon: 3.7174, tz: 'Europe/Brussels' },
+            amsterdam: { name: 'Amsterdam, Nederland',    lat: 52.3676, lon: 4.9041, tz: 'Europe/Amsterdam' },
+            utrecht:   { name: 'Utrecht, Nederland',      lat: 52.0907, lon: 5.1214, tz: 'Europe/Amsterdam' }
+        };
+
+        // Corona-kleuren per zijde van de zon
+        const FACE_GLOWS = [
+            { a: 'rgba(244, 114, 182, 0.45)', b: 'rgba(251, 191, 36, 0.25)' }, // Zonsopgang (roze/goud)
+            { a: 'rgba(249, 115, 22, 0.50)',  b: 'rgba(194, 65, 12, 0.28)' },  // Zonsondergang (oranje/amber)
+            { a: 'rgba(250, 204, 21, 0.48)',  b: 'rgba(245, 158, 11, 0.26)' }  // Daglengte (warm geel/goud)
+        ];
+
+        // State
+        let currentLocation = { ...CITIES.bertem };
+        let useFixedWinterTime = false;
+        let chartRange = 'winter';
+        let chartSeries = [];
+
+        // 3D-zon rotatie state (we starten op Zonsondergang = kant 1 -> -120deg)
+        let currentAngle = -120;
+        let activeFace = 1;
+        let isDragging = false;
+        let dragStartX = 0;
+        let dragStartAngle = 0;
+        let lastX = 0;
+        let lastTime = 0;
+        let velocity = 0;
+
+        // DOM-referenties
+        const sunStage = document.getElementById('sunStage');
+        const sunPrism = document.getElementById('sunPrism');
+        const rotateLeftBtn = document.getElementById('rotateLeftBtn');
+        const rotateRightBtn = document.getElementById('rotateRightBtn');
+        const facePills = document.querySelectorAll('.face-pill');
+
+        const citySelect = document.getElementById('citySelect');
+        const customLocationOption = document.getElementById('customLocationOption');
+        const geoBtn = document.getElementById('geoBtn');
+        const locationCoords = document.getElementById('locationCoords');
+        const dateInput = document.getElementById('dateInput');
+        const prevDayBtn = document.getElementById('prevDayBtn');
+        const nextDayBtn = document.getElementById('nextDayBtn');
+        const todayBtn = document.getElementById('todayBtn');
+        const solsticeBtn = document.getElementById('solsticeBtn');
+        const selectedDateLabel = document.getElementById('selectedDateLabel');
+        const tzLocalBtn = document.getElementById('tzLocalBtn');
+        const tzWinterBtn = document.getElementById('tzWinterBtn');
+        const statusToast = document.getElementById('statusToast');
+
+        const sunriseTime = document.getElementById('sunriseTime');
+        const sunriseDiff = document.getElementById('sunriseDiff');
+        const sunriseBadge = document.getElementById('sunriseBadge');
+        const solsticeSunrise = document.getElementById('solsticeSunrise');
+        const sunriseClockTag = document.getElementById('sunriseClockTag');
+
+        const sunsetTime = document.getElementById('sunsetTime');
+        const sunsetDiff = document.getElementById('sunsetDiff');
+        const sunsetBadge = document.getElementById('sunsetBadge');
+        const solsticeSunset = document.getElementById('solsticeSunset');
+        const sunsetClockTag = document.getElementById('sunsetClockTag');
+
+        const dayLengthTime = document.getElementById('dayLengthTime');
+        const dayLengthDiff = document.getElementById('dayLengthDiff');
+        const dayLengthBadge = document.getElementById('dayLengthBadge');
+        const solsticeDayLength = document.getElementById('solsticeDayLength');
+        const solarNoonText = document.getElementById('solarNoonText');
+
+        const rangeWinterBtn = document.getElementById('rangeWinterBtn');
+        const rangeYearBtn = document.getElementById('rangeYearBtn');
+        const chartSubtitle = document.getElementById('chartSubtitle');
+        const sunChartSvg = document.getElementById('sunChartSvg');
+        const chartWrapper = document.getElementById('chartWrapper');
+        const chartTooltip = document.getElementById('chartTooltip');
+        const ttDate = document.getElementById('ttDate');
+        const ttRise = document.getElementById('ttRise');
+        const ttSet = document.getElementById('ttSet');
+        const ttLen = document.getElementById('ttLen');
+
+        // 3D Rotatie helpers
+        function setSunAngle(angle, animate = true) {
+            currentAngle = angle;
+            if (animate) sunPrism.classList.remove('dragging');
+            else sunPrism.classList.add('dragging');
+            sunPrism.style.transform = `rotateY(${angle}deg)`;
+        }
+
+        function updateActiveFaceUI(faceIdx) {
+            activeFace = ((faceIdx % 3) + 3) % 3;
+            const glow = FACE_GLOWS[activeFace];
+            document.documentElement.style.setProperty('--glow-a', glow.a);
+            document.documentElement.style.setProperty('--glow-b', glow.b);
+
+            facePills.forEach(pill => {
+                const idx = Number(pill.dataset.goto);
+                if (idx === activeFace) {
+                    pill.className = 'face-pill px-4 py-1.5 rounded-xl text-xs font-bold transition bg-amber-400 text-slate-950 shadow-lg';
+                } else {
+                    pill.className = 'face-pill px-4 py-1.5 rounded-xl text-xs font-bold transition text-slate-300 hover:text-white hover:bg-white/10';
+                }
+            });
+        }
+
+        function snapToNearestFace(extraMomentum = 0) {
+            const targetAngle = Math.round((currentAngle + extraMomentum) / 120) * 120;
+            setSunAngle(targetAngle, true);
+            const faceIdx = ((-Math.round(targetAngle / 120)) % 3 + 3) % 3;
+            updateActiveFaceUI(faceIdx);
+        }
+
+        function goToFace(targetFace) {
+            const diff = ((targetFace - activeFace + 3) % 3);
+            let step = 0;
+            if (diff === 1) step = -120;
+            else if (diff === 2) step = 120;
+            setSunAngle(currentAngle + step, true);
+            updateActiveFaceUI(targetFace);
+        }
+
+        // Pointer events voor soepel swipen / slepen (muis & touch)
+        sunStage.addEventListener('pointerdown', e => {
+            isDragging = true;
+            dragStartX = e.clientX;
+            lastX = e.clientX;
+            lastTime = performance.now();
+            velocity = 0;
+            dragStartAngle = currentAngle;
+            sunStage.setPointerCapture(e.pointerId);
+            sunPrism.classList.add('dragging');
+        });
+
+        sunStage.addEventListener('pointermove', e => {
+            if (!isDragging) return;
+            const now = performance.now();
+            const dx = e.clientX - dragStartX;
+            const dt = Math.max(1, now - lastTime);
+            velocity = (e.clientX - lastX) / dt; // px per ms
+            lastX = e.clientX;
+            lastTime = now;
+            setSunAngle(dragStartAngle + dx * 0.45, false);
+        });
+
+        function endDrag(e) {
+            if (!isDragging) return;
+            isDragging = false;
+            try { sunStage.releasePointerCapture(e.pointerId); } catch {}
+            // Gebruik momentum om vlot naar het volgende vlak te snappen bij een snelle swipe
+            const momentumDeg = velocity * 140;
+            snapToNearestFace(momentumDeg);
+        }
+
+        sunStage.addEventListener('pointerup', endDrag);
+        sunStage.addEventListener('pointercancel', endDrag);
+
+        rotateLeftBtn.addEventListener('click', () => {
+            setSunAngle(currentAngle + 120, true);
+            updateActiveFaceUI(activeFace - 1);
+        });
+        rotateRightBtn.addEventListener('click', () => {
+            setSunAngle(currentAngle - 120, true);
+            updateActiveFaceUI(activeFace + 1);
+        });
+        facePills.forEach(pill => {
+            pill.addEventListener('click', () => goToFace(Number(pill.dataset.goto)));
+        });
+
+        // Astronomische helpers (NOAA algoritme)
+        const toRad = d => (d * Math.PI) / 180;
+        const toDeg = r => (r * 180) / Math.PI;
+        const pad2 = n => String(n).padStart(2, '0');
+
+        function toDateInputValue(dt) {
+            return `${dt.getFullYear()}-${pad2(dt.getMonth() + 1)}-${pad2(dt.getDate())}`;
+        }
+
+        function formatDutchDate(dateStr, includeWeekday = true) {
+            const [y, m, d] = dateStr.split('-').map(Number);
+            const dt = new Date(y, m - 1, d);
+            return dt.toLocaleDateString('nl-BE', includeWeekday
+                ? { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }
+                : { day: 'numeric', month: 'short', year: 'numeric' }
+            );
+        }
+
+        function getJulianDay(year, month, day) {
+            if (month <= 2) { year -= 1; month += 12; }
+            const A = Math.floor(year / 100);
+            const B = 2 - A + Math.floor(A / 4);
+            return Math.floor(365.25 * (year + 4716)) + Math.floor(30.6001 * (month + 1)) + day + B - 1524.5;
+        }
+
+        function calculateSunTimesUTC(year, month, day, lat, lon) {
+            const jd = getJulianDay(year, month, day);
+            const jc = (jd - 2451545) / 36525;
+
+            const geomMeanLongSun = ((280.46646 + jc * (36000.76983 + jc * 0.0003032)) % 360 + 360) % 360;
+            const geomMeanAnomSun = 357.52911 + jc * (35999.05029 - 0.0001537 * jc);
+            const eccentEarthOrbit = 0.016708634 - jc * (0.000042037 + 0.0000001267 * jc);
+
+            const sunEqOfCtr =
+                Math.sin(toRad(geomMeanAnomSun)) * (1.914602 - jc * (0.004817 + 0.000014 * jc)) +
+                Math.sin(toRad(2 * geomMeanAnomSun)) * (0.019993 - 0.000101 * jc) +
+                Math.sin(toRad(3 * geomMeanAnomSun)) * 0.000289;
+
+            const sunTrueLong = geomMeanLongSun + sunEqOfCtr;
+            const sunAppLong = sunTrueLong - 0.00569 - 0.00478 * Math.sin(toRad(125.04 - 1934.136 * jc));
+
+            const meanObliqEcliptic = 23 + (26 + (21.448 - jc * (46.815 + jc * (0.00059 - jc * 0.001813))) / 60) / 60;
+            const obliqCorr = meanObliqEcliptic + 0.00256 * Math.cos(toRad(125.04 - 1934.136 * jc));
+            const sunDeclin = toDeg(Math.asin(Math.sin(toRad(obliqCorr)) * Math.sin(toRad(sunAppLong))));
+
+            const varY = Math.tan(toRad(obliqCorr / 2)) * Math.tan(toRad(obliqCorr / 2));
+            const eqOfTime = 4 * toDeg(
+                varY * Math.sin(2 * toRad(geomMeanLongSun)) -
+                2 * eccentEarthOrbit * Math.sin(toRad(geomMeanAnomSun)) +
+                4 * eccentEarthOrbit * varY * Math.sin(toRad(geomMeanAnomSun)) * Math.cos(2 * toRad(geomMeanLongSun)) -
+                0.5 * varY * varY * Math.sin(4 * toRad(geomMeanLongSun)) -
+                1.25 * eccentEarthOrbit * eccentEarthOrbit * Math.sin(2 * toRad(geomMeanAnomSun))
+            );
+
+            const cosHA = Math.cos(toRad(90.833)) / (Math.cos(toRad(lat)) * Math.cos(toRad(sunDeclin))) -
+                          Math.tan(toRad(lat)) * Math.tan(toRad(sunDeclin));
+            if (cosHA > 1 || cosHA < -1) return null;
+
+            const hourAngle = toDeg(Math.acos(cosHA));
+            const solarNoonUTC = 720 - 4 * lon - eqOfTime;
+            const sunriseUTC = solarNoonUTC - hourAngle * 4;
+            const sunsetUTC = solarNoonUTC + hourAngle * 4;
+
+            return { solarNoonUTC, sunriseUTC, sunsetUTC, dayLengthMinutes: sunsetUTC - sunriseUTC };
+        }
+
+        function getTimeZoneOffsetMinutes(dateObj, timeZone) {
+            try {
+                const dtf = new Intl.DateTimeFormat('en-US', {
+                    timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
+                    hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+                });
+                const parts = dtf.formatToParts(dateObj);
+                const map = {};
+                parts.forEach(p => { map[p.type] = p.value; });
+                const hour = map.hour === '24' ? 0 : Number(map.hour);
+                const tzAsUTC = Date.UTC(Number(map.year), Number(map.month) - 1, Number(map.day), hour, Number(map.minute), Number(map.second));
+                return Math.round((tzAsUTC - dateObj.getTime()) / 60000);
+            } catch {
+                return -dateObj.getTimezoneOffset();
+            }
+        }
+
+        function getSunData(year, month, day, loc) {
+            const utc = calculateSunTimesUTC(year, month, day, loc.lat, loc.lon);
+            if (!utc) return null;
+            const janOffset = getTimeZoneOffsetMinutes(new Date(Date.UTC(year, 0, 1, 12, 0, 0)), loc.tz);
+            const localOffset = getTimeZoneOffsetMinutes(new Date(Date.UTC(year, month - 1, day, 12, 0, 0)), loc.tz);
+            const offsetMin = useFixedWinterTime ? janOffset : localOffset;
+            const tzLabel = offsetMin === 60 ? 'CET' : offsetMin === 120 ? 'CEST' : `UTC${offsetMin >= 0 ? '+' : ''}${offsetMin / 60}`;
+            return {
+                sunriseSec: Math.round((utc.sunriseUTC + offsetMin) * 60),
+                sunsetSec: Math.round((utc.sunsetUTC + offsetMin) * 60),
+                noonSec: Math.round((utc.solarNoonUTC + offsetMin) * 60),
+                dayLengthSec: Math.round(utc.dayLengthMinutes * 60),
+                tzLabel
+            };
+        }
+
+        function formatClock(totalSeconds) {
+            let s = ((totalSeconds % 86400) + 86400) % 86400;
+            return `${pad2(Math.floor(s / 3600))}:${pad2(Math.floor((s % 3600) / 60))}:${pad2(s % 60)}`;
+        }
+
+        function formatDuration(totalSeconds) {
+            return `${Math.floor(totalSeconds / 3600)}:${pad2(Math.floor((totalSeconds % 3600) / 60))}:${pad2(totalSeconds % 60)}`;
+        }
+
+        function formatDiffText(diffSec, posWord, negWord) {
+            if (diffSec === 0) return 'Exact gelijk aan 21 dec';
+            const abs = Math.abs(diffSec);
+            const m = Math.floor(abs / 60);
+            const s = abs % 60;
+            const h = Math.floor(m / 60);
+            const rm = m % 60;
+            const word = diffSec > 0 ? posWord : negWord;
+            if (h > 0) return `${h}u ${rm} min ${s} sec ${word}`;
+            return `${m} min ${s} sec ${word}`;
+        }
+
+        function formatShortDiff(diffSec) {
+            const mins = diffSec / 60;
+            return `${mins > 0 ? '+' : ''}${mins.toFixed(1)} min`;
+        }
+
+        function showToast(msg, type = 'info') {
+            statusToast.textContent = msg;
+            statusToast.className = 'rounded-xl px-4 py-2.5 text-xs sm:text-sm font-medium border text-center ';
+            if (type === 'success') statusToast.className += 'bg-emerald-500/15 text-emerald-200 border-emerald-400/30';
+            else if (type === 'error') statusToast.className += 'bg-rose-500/15 text-rose-200 border-rose-400/30';
+            else statusToast.className += 'bg-sky-500/15 text-sky-200 border-sky-400/30';
+            clearTimeout(window._toastTimer);
+            window._toastTimer = setTimeout(() => statusToast.classList.add('hidden'), 4000);
+        }
+
+        function updateUI() {
+            const val = dateInput.value;
+            if (!val) return;
+            const [year, month, day] = val.split('-').map(Number);
+            const refYear = year;
+
+            const latDir = currentLocation.lat >= 0 ? 'N' : 'Z';
+            const lonDir = currentLocation.lon >= 0 ? 'O' : 'W';
+            locationCoords.textContent = `${Math.abs(currentLocation.lat).toFixed(4)}° ${latDir}, ${Math.abs(currentLocation.lon).toFixed(4)}° ${lonDir}`;
+            selectedDateLabel.textContent = formatDutchDate(val);
+            document.querySelectorAll('.refYearText').forEach(el => { el.textContent = refYear; });
+
+            const sel = getSunData(year, month, day, currentLocation);
+            const sol = getSunData(refYear, 12, 21, currentLocation);
+            if (!sel || !sol) return;
+
+            // Zonsopgang
+            const riseDiffSec = sel.sunriseSec - sol.sunriseSec;
+            sunriseTime.textContent = formatClock(sel.sunriseSec);
+            sunriseDiff.textContent = formatDiffText(riseDiffSec, 'later', 'vroeger');
+            solsticeSunrise.textContent = formatClock(sol.sunriseSec);
+            sunriseClockTag.textContent = sel.tzLabel;
+            sunriseBadge.textContent = riseDiffSec === 0 ? 'Gelijk' : (riseDiffSec > 0 ? 'Later dan 21 dec' : 'Vroeger dan 21 dec');
+
+            // Zonsondergang
+            const setDiffSec = sel.sunsetSec - sol.sunsetSec;
+            sunsetTime.textContent = formatClock(sel.sunsetSec);
+            sunsetDiff.textContent = formatDiffText(setDiffSec, 'later', 'vroeger');
+            solsticeSunset.textContent = formatClock(sol.sunsetSec);
+            sunsetClockTag.textContent = sel.tzLabel;
+            sunsetBadge.textContent = setDiffSec === 0 ? 'Gelijk' : (setDiffSec > 0 ? 'Later dan 21 dec' : 'Vroeger dan 21 dec');
+
+            // Daglengte
+            const lenDiffSec = sel.dayLengthSec - sol.dayLengthSec;
+            dayLengthTime.textContent = formatDuration(sel.dayLengthSec);
+            dayLengthDiff.textContent = formatDiffText(lenDiffSec, 'langer', 'korter');
+            solsticeDayLength.textContent = formatDuration(sol.dayLengthSec);
+            solarNoonText.textContent = formatClock(sel.noonSec);
+            dayLengthBadge.textContent = lenDiffSec === 0 ? 'Kortste dag' : (lenDiffSec > 0 ? 'Langer dan 21 dec' : 'Korter dan 21 dec');
+
+            renderChart(year, month, val, sol);
+        }
+
+        function renderChart(year, month, selectedDateStr, solRef) {
+            const width = 900;
+            const height = 270;
+            const pad = { top: 22, right: 20, bottom: 34, left: 52 };
+            const innerW = width - pad.left - pad.right;
+            const innerH = height - pad.top - pad.bottom;
+
+            let startDate, endDate, solsticeKey;
+            if (chartRange === 'winter') {
+                const wYear = month === 1 ? year - 1 : year;
+                startDate = new Date(wYear, 11, 1);
+                endDate = new Date(wYear + 1, 0, 31);
+                solsticeKey = `${wYear}-12-21`;
+                chartSubtitle.textContent = `1 dec ${wYear} – 31 jan ${wYear + 1}. Beweeg over de grafiek voor details.`;
+            } else {
+                startDate = new Date(year, 0, 1);
+                endDate = new Date(year, 11, 31);
+                solsticeKey = `${year}-12-21`;
+                chartSubtitle.textContent = `Heel jaar ${year}. Tip: kies "Vaste wintertijd (CET)" voor een vloeiende curve.`;
+            }
+
+            chartSeries = [];
+            let minVal = 0, maxVal = 0;
+            for (let d = new Date(startDate); d <= endDate; d.setDate(d.getDate() + 1)) {
+                const key = toDateInputValue(d);
+                const sun = getSunData(d.getFullYear(), d.getMonth() + 1, d.getDate(), currentLocation);
+                if (!sun) continue;
+                const riseDiffMin = (sun.sunriseSec - solRef.sunriseSec) / 60;
+                const setDiffMin = (sun.sunsetSec - solRef.sunsetSec) / 60;
+                const lenDiffMin = (sun.dayLengthSec - solRef.dayLengthSec) / 60;
+                minVal = Math.min(minVal, riseDiffMin, setDiffMin, lenDiffMin);
+                maxVal = Math.max(maxVal, riseDiffMin, setDiffMin, lenDiffMin);
+                chartSeries.push({
+                    key, dateObj: new Date(d), sun,
+                    riseDiffMin, setDiffMin, lenDiffMin,
+                    riseDiffSec: sun.sunriseSec - solRef.sunriseSec,
+                    setDiffSec: sun.sunsetSec - solRef.sunsetSec,
+                    lenDiffSec: sun.dayLengthSec - solRef.dayLengthSec
+                });
+            }
+
+            const yMargin = Math.max(4, (maxVal - minVal) * 0.12);
+            const yMin = minVal - yMargin;
+            const yMax = maxVal + yMargin;
+            const n = chartSeries.length;
+            const xScale = i => pad.left + (n > 1 ? (i / (n - 1)) * innerW : innerW / 2);
+            const yScale = v => pad.top + ((yMax - v) / (yMax - yMin)) * innerH;
+
+            sunChartSvg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+            let svg = '';
+
+            for (let i = 0; i <= 4; i++) {
+                const val = yMin + ((yMax - yMin) * i) / 4;
+                const y = yScale(val);
+                svg += `<line x1="${pad.left}" y1="${y}" x2="${width - pad.right}" y2="${y}" stroke="rgba(148,163,184,0.18)" stroke-width="1"/>`;
+                svg += `<text x="${pad.left - 8}" y="${y + 4}" text-anchor="end" font-size="11" fill="#94a3b8" font-family="Inter, sans-serif">${val > 0 ? '+' : ''}${Math.round(val)}m</text>`;
+            }
+
+            const yZero = yScale(0);
+            svg += `<line x1="${pad.left}" y1="${yZero}" x2="${width - pad.right}" y2="${yZero}" stroke="rgba(255,255,255,0.4)" stroke-width="1.2" stroke-dasharray="4 4"/>`;
+
+            const xStep = chartRange === 'winter' ? 10 : Math.floor(n / 11);
+            for (let i = 0; i < n; i += xStep) {
+                const pt = chartSeries[i];
+                const lbl = pt.dateObj.toLocaleDateString('nl-BE', chartRange === 'winter' ? { day: 'numeric', month: 'short' } : { month: 'short' });
+                svg += `<text x="${xScale(i)}" y="${height - 10}" text-anchor="middle" font-size="11" fill="#94a3b8" font-family="Inter, sans-serif">${lbl}</text>`;
+            }
+
+            const makePath = prop => chartSeries.map((pt, i) => `${i === 0 ? 'M' : 'L'}${xScale(i).toFixed(1)},${yScale(pt[prop]).toFixed(1)}`).join(' ');
+            svg += `<path d="${makePath('lenDiffMin')}" fill="none" stroke="#fde047" stroke-width="2" stroke-linejoin="round" opacity="0.75"/>`;
+            svg += `<path d="${makePath('riseDiffMin')}" fill="none" stroke="#f472b6" stroke-width="2.5" stroke-linejoin="round"/>`;
+            svg += `<path d="${makePath('setDiffMin')}" fill="none" stroke="#fb923c" stroke-width="2.5" stroke-linejoin="round"/>`;
+
+            const solIdx = chartSeries.findIndex(p => p.key === solsticeKey);
+            if (solIdx >= 0) {
+                const sx = xScale(solIdx);
+                svg += `<line x1="${sx}" y1="${pad.top}" x2="${sx}" y2="${height - pad.bottom}" stroke="#fef3c7" stroke-width="1.2" stroke-dasharray="3 3" opacity="0.65"/>`;
+                svg += `<text x="${sx}" y="${pad.top - 6}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#fde68a" font-family="Inter, sans-serif">21 dec</text>`;
+            }
+
+            const selIdx = chartSeries.findIndex(p => p.key === selectedDateStr);
+            if (selIdx >= 0) {
+                const pt = chartSeries[selIdx];
+                const sx = xScale(selIdx);
+                svg += `<line x1="${sx}" y1="${pad.top}" x2="${sx}" y2="${height - pad.bottom}" stroke="#34d399" stroke-width="1.6" opacity="0.85"/>`;
+                svg += `<circle cx="${sx}" cy="${yScale(pt.riseDiffMin)}" r="4.5" fill="#34d399" stroke="#0f172a" stroke-width="1.5"/>`;
+                svg += `<circle cx="${sx}" cy="${yScale(pt.setDiffMin)}" r="4.5" fill="#34d399" stroke="#0f172a" stroke-width="1.5"/>`;
+            }
+
+            svg += `<g id="hoverGroup" style="display:none;">
+                <line id="hoverLine" x1="0" y1="${pad.top}" x2="0" y2="${height - pad.bottom}" stroke="rgba(255,255,255,0.45)" stroke-width="1.2"/>
+                <circle id="hoverRise" r="4.5" fill="#f472b6" stroke="#0f172a" stroke-width="1.5"/>
+                <circle id="hoverSet" r="4.5" fill="#fb923c" stroke="#0f172a" stroke-width="1.5"/>
+            </g>
+            <rect id="chartHitArea" x="${pad.left}" y="${pad.top}" width="${innerW}" height="${innerH}" fill="transparent" style="cursor:crosshair;"/>`;
+
+            sunChartSvg.innerHTML = svg;
+
+            const hitArea = document.getElementById('chartHitArea');
+            const hoverGroup = document.getElementById('hoverGroup');
+            const hoverLine = document.getElementById('hoverLine');
+            const hoverRise = document.getElementById('hoverRise');
+            const hoverSet = document.getElementById('hoverSet');
+
+            function handlePointer(clientX) {
+                const rect = sunChartSvg.getBoundingClientRect();
+                const svgX = ((clientX - rect.left) / rect.width) * width;
+                const idx = Math.round(Math.max(0, Math.min(1, (svgX - pad.left) / innerW)) * (n - 1));
+                const pt = chartSeries[idx];
+                if (!pt) return;
+                const px = xScale(idx);
+                hoverGroup.style.display = 'block';
+                hoverLine.setAttribute('x1', px);
+                hoverLine.setAttribute('x2', px);
+                hoverRise.setAttribute('cx', px);
+                hoverRise.setAttribute('cy', yScale(pt.riseDiffMin));
+                hoverSet.setAttribute('cx', px);
+                hoverSet.setAttribute('cy', yScale(pt.setDiffMin));
+
+                ttDate.textContent = formatDutchDate(pt.key, false) + (pt.key === solsticeKey ? ' (21 dec)' : '');
+                ttRise.textContent = `${formatClock(pt.sun.sunriseSec)} (${formatShortDiff(pt.riseDiffSec)})`;
+                ttSet.textContent = `${formatClock(pt.sun.sunsetSec)} (${formatShortDiff(pt.setDiffSec)})`;
+                ttLen.textContent = `${formatDuration(pt.sun.dayLengthSec)} (${formatShortDiff(pt.lenDiffSec)})`;
+
+                chartTooltip.classList.remove('hidden');
+                const wrapRect = chartWrapper.getBoundingClientRect();
+                const relX = clientX - wrapRect.left;
+                chartTooltip.style.left = `${relX + 240 > wrapRect.width ? Math.max(8, relX - 234) : relX + 14}px`;
+                chartTooltip.style.top = '18px';
+            }
+
+            hitArea.addEventListener('mousemove', e => handlePointer(e.clientX));
+            hitArea.addEventListener('touchmove', e => { if (e.touches && e.touches[0]) handlePointer(e.touches[0].clientX); }, { passive: true });
+            hitArea.addEventListener('mouseleave', () => { hoverGroup.style.display = 'none'; chartTooltip.classList.add('hidden'); });
+            hitArea.addEventListener('touchend', () => { hoverGroup.style.display = 'none'; chartTooltip.classList.add('hidden'); });
+        }
+
+        // Event listeners
+        citySelect.addEventListener('change', e => {
+            if (CITIES[e.target.value]) { currentLocation = { ...CITIES[e.target.value] }; updateUI(); }
+        });
+
+        geoBtn.addEventListener('click', () => {
+            if (!navigator.geolocation) { showToast('Geolocatie wordt niet ondersteund door je browser.', 'error'); return; }
+            showToast('GPS-locatie ophalen...', 'info');
+            navigator.geolocation.getCurrentPosition(
+                pos => {
+                    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Brussels';
+                    currentLocation = { name: 'Mijn GPS-locatie', lat: pos.coords.latitude, lon: pos.coords.longitude, tz };
+                    customLocationOption.hidden = false;
+                    citySelect.value = 'custom';
+                    showToast('Je huidige GPS-locatie is ingesteld!', 'success');
+                    updateUI();
+                },
+                () => showToast('Kon geen GPS-locatie ophalen. Controleer de locatietoegang.', 'error'),
+                { timeout: 8000 }
+            );
+        });
+
+        dateInput.addEventListener('change', updateUI);
+        function shiftDate(days) {
+            const [y, m, d] = dateInput.value.split('-').map(Number);
+            const dt = new Date(y, m - 1, d);
+            dt.setDate(dt.getDate() + days);
+            dateInput.value = toDateInputValue(dt);
+            updateUI();
+        }
+        prevDayBtn.addEventListener('click', () => shiftDate(-1));
+        nextDayBtn.addEventListener('click', () => shiftDate(1));
+        todayBtn.addEventListener('click', () => { dateInput.value = toDateInputValue(new Date()); updateUI(); });
+        solsticeBtn.addEventListener('click', () => {
+            const [y] = dateInput.value.split('-').map(Number);
+            dateInput.value = `${y}-12-21`;
+            updateUI();
+        });
+
+        tzLocalBtn.addEventListener('click', () => {
+            useFixedWinterTime = false;
+            tzLocalBtn.className = 'px-2.5 py-1 rounded-lg text-[11px] font-semibold transition bg-amber-400 text-slate-950 shadow';
+            tzWinterBtn.className = 'px-2.5 py-1 rounded-lg text-[11px] font-semibold transition text-slate-400 hover:text-white';
+            updateUI();
+        });
+        tzWinterBtn.addEventListener('click', () => {
+            useFixedWinterTime = true;
+            tzWinterBtn.className = 'px-2.5 py-1 rounded-lg text-[11px] font-semibold transition bg-amber-400 text-slate-950 shadow';
+            tzLocalBtn.className = 'px-2.5 py-1 rounded-lg text-[11px] font-semibold transition text-slate-400 hover:text-white';
+            updateUI();
+        });
+
+        rangeWinterBtn.addEventListener('click', () => {
+            chartRange = 'winter';
+            rangeWinterBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition bg-amber-400 text-slate-950 shadow';
+            rangeYearBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition text-slate-400 hover:text-white';
+            updateUI();
+        });
+        rangeYearBtn.addEventListener('click', () => {
+            chartRange = 'year';
+            rangeYearBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition bg-amber-400 text-slate-950 shadow';
+            rangeWinterBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition text-slate-400 hover:text-white';
+            updateUI();
+        });
+
+        // Initialisatie
+        window.addEventListener('DOMContentLoaded', () => {
+            dateInput.value = toDateInputValue(new Date());
+            setSunAngle(-120, false); // Start met zonsondergang vooraan
+            updateActiveFaceUI(1);
+            updateUI();
+        });
+    </script>
+
+    <!-- Laad het gedeelde menu-script in -->
+    <script src="menu.js"></script>
+</body>
+</html>
