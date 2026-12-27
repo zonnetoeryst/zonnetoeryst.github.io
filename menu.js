@@ -5,6 +5,7 @@ document.addEventListener("DOMContentLoaded", () => {
         { naam: "Maanfase", url: "maan.html" },
         { naam: "Mars", url: "mars.html" },
         { naam: "Zon Vergelijking", url: "zon_vergelijking.html" },
+        { naam: "Sterrenhemel", url: "sterrenhemel.html" },
     ];
 
     const huidigePagina = window.location.pathname.split("/").pop() || "index.html";

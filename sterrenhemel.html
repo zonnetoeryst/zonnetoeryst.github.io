@@ -35,6 +35,7 @@
       width: 100vw;
       height: 100vh;
       cursor: grab;
+      touch-action: none; /* Voorkomt dat de browser mee-scrolt of zoomt */
     }
     canvas:active {
       cursor: grabbing;
@@ -838,6 +839,48 @@
         infoBody.innerText = hit.desc;
         infoCard.classList.add("open");
       }
+    });
+
+    // Touch-ondersteuning voor smartphone (1 vinger = slepen, 2 vingers = zoomen)
+    let lastTouchDist = null;
+
+    function getTouchDist(touches) {
+      const dx = touches[0].clientX - touches[1].clientX;
+      const dy = touches[0].clientY - touches[1].clientY;
+      return Math.hypot(dx, dy);
+    }
+
+    canvas.addEventListener("touchstart", e => {
+      if (e.touches.length === 1) {
+        dragging = true;
+        dragStart = {
+          x: e.touches[0].clientX - view.panX,
+          y: e.touches[0].clientY - view.panY
+        };
+      } else if (e.touches.length === 2) {
+        dragging = false;
+        lastTouchDist = getTouchDist(e.touches);
+      }
+    }, { passive: false });
+
+    canvas.addEventListener("touchmove", e => {
+      e.preventDefault();
+      if (e.touches.length === 1 && dragging) {
+        view.panX = e.touches[0].clientX - dragStart.x;
+        view.panY = e.touches[0].clientY - dragStart.y;
+      } else if (e.touches.length === 2) {
+        const dist = getTouchDist(e.touches);
+        if (lastTouchDist !== null && dist > 0) {
+          const factor = dist / lastTouchDist;
+          view.zoom = Math.max(0.6, Math.min(4.5, view.zoom * factor));
+        }
+        lastTouchDist = dist;
+      }
+    }, { passive: false });
+
+    canvas.addEventListener("touchend", e => {
+      if (e.touches.length < 2) lastTouchDist = null;
+      if (e.touches.length === 0) dragging = false;
     });
 
     requestAnimationFrame(render);
