@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Interactieve Sterrenkaart</title>
+  <style>
+    :root {
+      --bg: #050814;
+      --panel: rgba(12, 18, 38, 0.86);
+      --border: rgba(140, 170, 255, 0.22);
+      --text: #e8eeff;
+      --muted: #98a8d4;
+      --accent: #6ea8fe;
+      --accent-2: #ffd166;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      cursor: grab;
+    }
+    canvas:active {
+      cursor: grabbing;
+    }
+
+    /* Bovenbalk met titel, tijd en afspeelknoppen */
+    .top-bar {
+      position: fixed;
+      top: 14px;
+      left: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 20;
+      max-width: calc(100vw - 28px);
+    }
+
+    .playback-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(10px);
+      padding: 8px 12px;
+      border-radius: 12px;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+    }
+
+    .btn {
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 13px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .btn:hover {
+      background: rgba(110, 168, 254, 0.18);
+      border-color: var(--accent);
+    }
+    .btn.active {
+      background: rgba(110, 168, 254, 0.28);
+      border-color: var(--accent);
+    }
+    .icon-btn {
+      padding: 6px 8px;
+      width: 34px;
+      height: 34px;
+    }
+
+    .time-readout {
+      font-variant-numeric: tabular-nums;
+      font-size: 13px;
+      color: var(--text);
+      padding: 0 6px;
+      white-space: nowrap;
+    }
+
+    .speed-badge {
+      font-size: 11px;
+      color: var(--accent-2);
+      min-width: 44px;
+      text-align: center;
+    }
+
+    /* Bedieningsluikje ONDER het afspelen */
+    .controls-drawer {
+      width: 310px;
+      max-width: calc(100vw - 28px);
+      background: var(--panel);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(12px);
+      border-radius: 12px;
+      padding: 14px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+      font-size: 13px;
+    }
+    .controls-drawer.open {
+      display: flex;
+    }
+
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .control-group h3 {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+    }
+
+    .toggle-list {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px 10px;
+    }
+    .toggle-list label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      color: var(--text);
+    }
+
+    .loc-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .loc-grid label {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .loc-grid input {
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 6px;
+      padding: 5px 8px;
+      font-size: 12px;
+      width: 100%;
+    }
+
+    /* Info-kaart bij klikken op hemellichaam */
+    .info-card {
+      position: fixed;
+      right: 14px;
+      bottom: 14px;
+      width: 280px;
+      max-width: calc(100vw - 28px);
+      background: var(--panel);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(12px);
+      border-radius: 12px;
+      padding: 14px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+      z-index: 20;
+      display: none;
+    }
+    .info-card.open {
+      display: block;
+    }
+    .info-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    .info-header h2 {
+      font-size: 16px;
+      color: var(--accent-2);
+    }
+    .info-body {
+      font-size: 13px;
+      line-height: 1.5;
+      color: var(--text);
+    }
+    .info-body .meta {
+      color: var(--muted);
+      font-size: 12px;
+      margin-top: 6px;
+    }
+
+    .hint {
+      position: fixed;
+      left: 14px;
+      bottom: 14px;
+      font-size: 11px;
+      color: rgba(200, 215, 255, 0.55);
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="skyCanvas"></canvas>
+
+  <div class="top-bar">
+    <!-- Afspeelbalk -->
+    <div class="playback-row">
+      <button id="toggleControlsBtn" class="btn icon-btn" title="Bediening openen/sluiten" aria-label="Bediening">
+        <!-- Tandwiel-icoon (SVG) -->
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1.02 1.41 1.1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg>
+      </button>
+
+      <button id="rewindBtn" class="btn" title="Sneller terug">«</button>
+      <button id="playPauseBtn" class="btn active" title="Afspelen / Pauzeren">⏸</button>
+      <button id="forwardBtn" class="btn" title="Sneller vooruit">»</button>
+      <span id="speedBadge" class="speed-badge">1×</span>
+      <span id="timeReadout" class="time-readout">--:--</span>
+      <button id="nowBtn" class="btn" title="Terug naar nu">Nu</button>
+    </div>
+
+    <!-- Bedieningsluikje direct ONDER de afspeelbalk -->
+    <div id="controlsDrawer" class="controls-drawer">
+      <div class="control-group">
+        <h3>Weergave</h3>
+        <div class="toggle-list">
+          <label><input type="checkbox" id="showConstellations" checked /> Sterrenbeelden</label>
+          <label><input type="checkbox" id="showConstLabels" checked /> Namen</label>
+          <label><input type="checkbox" id="showPlanets" checked /> Planeten</label>
+          <label><input type="checkbox" id="showEcliptic" checked /> Ecliptica</label>
+          <label><input type="checkbox" id="showEquator" checked /> Hemelequator</label>
+          <label><input type="checkbox" id="showGrid" checked /> Raster</label>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <h3>Locatie (standaard: Bertem, BE)</h3>
+        <div class="loc-grid">
+          <label>Breedtegraad (°N)
+            <input type="number" id="latInput" step="0.01" value="50.86" />
+          </label>
+          <label>Lengtegraad (°O)
+            <input type="number" id="lonInput" step="0.01" value="4.63" />
+          </label>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <h3>Weergave-opties</h3>
+        <button id="resetViewBtn" class="btn">Kaart centreren</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Info-paneel bij selecteren van een object -->
+  <div id="infoCard" class="info-card">
+    <div class="info-header">
+      <h2 id="infoTitle">Object</h2>
+      <button id="closeInfoBtn" class="btn icon-btn" style="width:26px;height:26px;padding:0;">✕</button>
+    </div>
+    <div id="infoBody" class="info-body"></div>
+  </div>
+
+  <div class="hint">Sleep om te pannen • Scroll om te zoomen • Klik op een planeet, zon of maan voor info</div>
+
+  <script>
+    const canvas = document.getElementById("skyCanvas");
+    const ctx = canvas.getContext("2d");
+
+    // UI-elementen
+    const toggleControlsBtn = document.getElementById("toggleControlsBtn");
+    const controlsDrawer = document.getElementById("controlsDrawer");
+    const playPauseBtn = document.getElementById("playPauseBtn");
+    const rewindBtn = document.getElementById("rewindBtn");
+    const forwardBtn = document.getElementById("forwardBtn");
+    const speedBadge = document.getElementById("speedBadge");
+    const timeReadout = document.getElementById("timeReadout");
+    const nowBtn = document.getElementById("nowBtn");
+    const resetViewBtn = document.getElementById("resetViewBtn");
+
+    const showConstellations = document.getElementById("showConstellations");
+    const showConstLabels = document.getElementById("showConstLabels");
+    const showPlanets = document.getElementById("showPlanets");
+    const showEcliptic = document.getElementById("showEcliptic");
+    const showEquator = document.getElementById("showEquator");
+    const showGrid = document.getElementById("showGrid");
+    const latInput = document.getElementById("latInput");
+    const lonInput = document.getElementById("lonInput");
+
+    const infoCard = document.getElementById("infoCard");
+    const infoTitle = document.getElementById("infoTitle");
+    const infoBody = document.getElementById("infoBody");
+    const closeInfoBtn = document.getElementById("closeInfoBtn");
+
+    // Status
+    let simDate = new Date();
+    let playing = true;
+    const speeds = [-86400 * 30, -86400 * 7, -86400, -3600, -60, 1, 60, 3600, 86400, 86400 * 7, 86400 * 30];
+    let speedIdx = 5; // 1x real-time
+    let lastFrame = performance.now();
+
+    // Camera (stereografische projectie)
+    let view = { panX: 0, panY: 0, zoom: 1.0 };
+    let dragging = false;
+    let dragStart = { x: 0, y: 0 };
+    let renderedTargets = [];
+
+    // Wiskundige hulpfuncties
+    const DEG = Math.PI / 180;
+    const RAD = 180 / Math.PI;
+    const normDeg = d => ((d % 360) + 360) % 360;
+
+    function toJulianDay(date) {
+      return date.getTime() / 86400000 + 2440587.5;
+    }
+
+    function getLST(jd, lonDeg) {
+      const d = jd - 2451545.0;
+      const gmst = 280.46061837 + 360.98564736629 * d;
+      return normDeg(gmst + lonDeg);
+    }
+
+    function eqToHoriz(raDeg, decDeg, latDeg, lstDeg) {
+      const ha = normDeg(lstDeg - raDeg) * DEG;
+      const dec = decDeg * DEG;
+      const lat = latDeg * DEG;
+
+      const sinAlt = Math.sin(dec) * Math.sin(lat) + Math.cos(dec) * Math.cos(lat) * Math.cos(ha);
+      const alt = Math.asin(Math.max(-1, Math.min(1, sinAlt)));
+
+      const cosAz = (Math.sin(dec) - Math.sin(alt) * Math.sin(lat)) / (Math.cos(alt) * Math.cos(lat) || 1e-6);
+      let az = Math.acos(Math.max(-1, Math.min(1, cosAz)));
+      if (Math.sin(ha) > 0) az = 2 * Math.PI - az;
+
+      return { alt: alt * RAD, az: az * RAD };
+    }
+
+    function project(altDeg, azDeg, cx, cy, R) {
+      // Stereografische projectie vanuit zenit
+      const r = R * Math.tan((90 - altDeg) * DEG / 2);
+      const theta = (azDeg - 90) * DEG;
+      return {
+        x: cx + r * Math.cos(theta),
+        y: cy + r * Math.sin(theta),
+        r
+      };
+    }
+
+    // Vereenvoudigde zon-, maan- en planeetposities (Kepler-elementen t.o.v. J2000)
+    function eclToEq(lonDeg, latDeg = 0) {
+      const eps = 23.4393 * DEG;
+      const l = lonDeg * DEG;
+      const b = latDeg * DEG;
+      const sinDec = Math.sin(b) * Math.cos(eps) + Math.cos(b) * Math.sin(eps) * Math.sin(l);
+      const dec = Math.asin(sinDec);
+      const y = Math.sin(l) * Math.cos(eps) - Math.tan(b) * Math.sin(eps);
+      const x = Math.cos(l);
+      const ra = normDeg(Math.atan2(y, x) * RAD);
+      return { ra, dec: dec * RAD };
+    }
+
+    function getSunPos(d) {
+      const w = 282.9404 + 4.70935e-5 * d;
+      const e = 0.016709 - 1.151e-9 * d;
+      const M = normDeg(356.0470 + 0.9856002585 * d) * DEG;
+      const E = M + e * Math.sin(M) * (1 + e * Math.cos(M));
+      const xv = Math.cos(E) - e;
+      const yv = Math.sqrt(1 - e * e) * Math.sin(E);
+      const v = Math.atan2(yv, xv) * RAD;
+      const r = Math.hypot(xv, yv);
+      const lonsun = normDeg(v + w);
+      return { lon: lonsun, r, ...eclToEq(lonsun, 0) };
+    }
+
+    function getMoonPos(d, sunLon) {
+      const L = normDeg(218.316 + 13.176396 * d);
+      const M = normDeg(134.963 + 13.064993 * d) * DEG;
+      const F = normDeg(93.272 + 13.229350 * d) * DEG;
+      const lon = normDeg(L + 6.289 * Math.sin(M));
+      const lat = 5.128 * Math.sin(F);
+      const phaseAngle = normDeg(lon - sunLon);
+      const illum = (1 - Math.cos(phaseAngle * DEG)) / 2;
+      return { lon, lat, illum, phaseAngle, ...eclToEq(lon, lat) };
+    }
+
+    const planetsDef = [
+      { name: "Mercurius", color: "#c2b8a3", size: 4, N: 48.3313, i: 7.0047, w: 29.1241, a: 0.387098, e: 0.205635, M0: 168.6562, n: 4.0923344368, desc: "De kleinste en dichtst bij de Zon staande planeet." },
+      { name: "Venus", color: "#f6e7c1", size: 6, N: 76.6799, i: 3.3946, w: 54.8910, a: 0.723330, e: 0.006773, M0: 48.0052, n: 1.6021302244, desc: "De helderste planeet aan onze hemel, vaak de morgen- of avondster." },
+      { name: "Mars", color: "#e06d53", size: 5, N: 49.5574, i: 1.8497, w: 286.5016, a: 1.523688, e: 0.093405, M0: 18.6021, n: 0.5240207766, desc: "De rode planeet, herkenbaar aan haar oranje-rode gloed." },
+      { name: "Jupiter", color: "#e6c9a2", size: 7, N: 100.4542, i: 1.3030, w: 273.8777, a: 5.20256, e: 0.048498, M0: 19.8950, n: 0.0830853001, desc: "De grootste planeet in ons zonnestelsel." },
+      { name: "Saturnus", color: "#e8d59b", size: 6.5, N: 113.6634, i: 2.4886, w: 339.3939, a: 9.55475, e: 0.055546, M0: 316.9670, n: 0.0334442282, desc: "Bekend om zijn opvallende ringenstelsel." },
+      { name: "Uranus", color: "#9ee3ea", size: 4.5, N: 74.0005, i: 0.7733, w: 96.6612, a: 19.18171, e: 0.047318, M0: 142.5905, n: 0.011725806, desc: "Een ijsreus die op zijn zij om de Zon draait." },
+      { name: "Neptunus", color: "#5e8bff", size: 4.5, N: 131.7806, i: 1.7700, w: 272.8461, a: 30.05826, e: 0.008606, M0: 260.2471, n: 0.005995147, desc: "De verst verwijderde planeet in ons zonnestelsel." }
+    ];
+
+    function getPlanetPos(p, d, sun) {
+      const M = normDeg(p.M0 + p.n * d) * DEG;
+      let E = M + p.e * Math.sin(M) * (1 + p.e * Math.cos(M));
+      const xv = p.a * (Math.cos(E) - p.e);
+      const yv = p.a * Math.sqrt(1 - p.e * p.e) * Math.sin(E);
+      const v = Math.atan2(yv, xv);
+      const r = Math.hypot(xv, yv);
+
+      const N = p.N * DEG, i = p.i * DEG, w = p.w * DEG;
+      const xh = r * (Math.cos(N) * Math.cos(v + w) - Math.sin(N) * Math.sin(v + w) * Math.cos(i));
+      const yh = r * (Math.sin(N) * Math.cos(v + w) + Math.cos(N) * Math.sin(v + w) * Math.cos(i));
+      const zh = r * (Math.sin(v + w) * Math.sin(i));
+
+      const xs = sun.r * Math.cos(sun.lon * DEG);
+      const ys = sun.r * Math.sin(sun.lon * DEG);
+
+      const xg = xh + xs;
+      const yg = yh + ys;
+      const zg = zh;
+
+      const lon = normDeg(Math.atan2(yg, xg) * RAD);
+      const lat = Math.atan2(zg, Math.hypot(xg, yg)) * RAD;
+      return eclToEq(lon, lat);
+    }
+
+    // Bekende sterrenbeelden (RA in uren, Dec in graden)
+    const constellations = [
+      {
+        name: "Grote Beer",
+        stars: [[11.06, 61.75], [11.03, 56.38], [11.90, 53.69], [12.26, 57.03], [12.90, 55.96], [13.40, 54.93], [13.79, 49.31]],
+        lines: [[0,1],[1,2],[2,3],[3,0],[3,4],[4,5],[5,6]]
+      },
+      {
+        name: "Kleine Beer",
+        stars: [[2.53, 89.26], [17.54, 86.59], [16.77, 82.04], [15.35, 71.83], [14.85, 74.16], [15.73, 77.79], [16.29, 75.76]],
+        lines: [[0,1],[1,2],[2,5],[5,4],[4,3],[3,6],[6,5]]
+      },
+      {
+        name: "Cassiopeia",
+        stars: [[0.15, 59.15], [0.68, 56.54], [0.95, 60.72], [1.43, 60.24], [1.91, 63.67]],
+        lines: [[0,1],[1,2],[2,3],[3,4]]
+      },
+      {
+        name: "Orion",
+        stars: [[5.92, 7.41], [5.42, 6.35], [5.60, -1.20], [5.68, -1.94], [5.53, -0.30], [5.24, -8.20], [5.80, -9.67]],
+        lines: [[0,1],[0,2],[1,4],[4,3],[3,2],[4,5],[2,6],[5,6]]
+      },
+      {
+        name: "Zwaan",
+        stars: [[20.69, 45.28], [20.37, 40.26], [19.51, 27.96], [19.75, 45.13], [20.77, 33.97]],
+        lines: [[0,1],[1,2],[3,1],[1,4]]
+      },
+      {
+        name: "Lier",
+        stars: [[18.62, 38.78], [18.91, 32.69], [18.83, 33.36], [18.75, 39.67]],
+        lines: [[0,3],[0,2],[2,1]]
+      },
+      {
+        name: "Stier",
+        stars: [[4.60, 16.51], [4.48, 15.63], [4.33, 15.87], [5.44, 28.61], [5.63, 21.14], [3.79, 24.11]],
+        lines: [[0,1],[1,2],[0,4],[2,3],[2,5]]
+      },
+      {
+        name: "Tweelingen",
+        stars: [[7.58, 31.89], [7.76, 28.03], [6.63, 16.40], [7.07, 20.57], [6.25, 22.51]],
+        lines: [[0,1],[0,4],[1,3],[3,2]]
+      },
+      {
+        name: "Leeuw",
+        stars: [[10.14, 11.97], [10.33, 19.84], [10.28, 23.42], [11.24, 20.52], [11.82, 14.57], [11.24, 15.43]],
+        lines: [[0,1],[1,2],[1,3],[3,4],[4,5],[5,0]]
+      },
+      {
+        name: "Schorpioen",
+        stars: [[16.49, -26.43], [16.01, -22.62], [15.98, -26.11], [16.09, -19.81], [16.84, -34.29], [17.56, -37.10]],
+        lines: [[3,1],[1,2],[1,0],[0,4],[4,5]]
+      },
+      {
+        name: "Pegasus",
+        stars: [[23.08, 15.21], [23.06, 28.08], [0.14, 15.18], [0.22, 29.09]],
+        lines: [[0,1],[1,3],[3,2],[2,0]]
+      },
+      {
+        name: "Arend",
+        stars: [[19.85, 8.87], [19.77, 10.61], [19.92, 6.41], [19.09, 13.86]],
+        lines: [[1,0],[0,2],[0,3]]
+      }
+    ];
+
+    // Achtergrondsterren genereren
+    const bgStars = Array.from({ length: 420 }, () => ({
+      ra: Math.random() * 360,
+      dec: Math.asin(Math.random() * 2 - 1) * RAD,
+      mag: 0.4 + Math.random() * 1.4,
+      alpha: 0.35 + Math.random() * 0.65
+    }));
+
+    function resize() {
+      canvas.width = window.innerWidth * devicePixelRatio;
+      canvas.height = window.innerHeight * devicePixelRatio;
+      ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    function formatSpeed(s) {
+      const sign = s < 0 ? "-" : "";
+      const abs = Math.abs(s);
+      if (abs >= 86400 * 30) return sign + "1mnd/s";
+      if (abs >= 86400 * 7) return sign + "1w/s";
+      if (abs >= 86400) return sign + "1d/s";
+      if (abs >= 3600) return sign + "1u/s";
+      if (abs >= 60) return sign + "1m/s";
+      return "1×";
+    }
+
+    function drawCircleOnSky(pointsFn, color, dashed = false) {
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1;
+      if (dashed) ctx.setLineDash([4, 6]);
+      ctx.beginPath();
+      let started = false;
+      for (let i = 0; i <= 360; i += 4) {
+        const pt = pointsFn(i);
+        if (pt.alt < -2) {
+          started = false;
+          continue;
+        }
+        if (!started) {
+          ctx.moveTo(pt.x, pt.y);
+          started = true;
+        } else {
+          ctx.lineTo(pt.x, pt.y);
+        }
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function render(now) {
+      const dt = (now - lastFrame) / 1000;
+      lastFrame = now;
+
+      if (playing) {
+        simDate = new Date(simDate.getTime() + speeds[speedIdx] * dt * 1000);
+      }
+
+      timeReadout.textContent = simDate.toLocaleString("nl-BE", {
+        day: "2-digit", month: "2-digit", year: "numeric",
+        hour: "2-digit", minute: "2-digit", second: "2-digit"
+      });
+      speedBadge.textContent = formatSpeed(speeds[speedIdx]);
+
+      const W = window.innerWidth;
+      const H = window.innerHeight;
+      const cx = W / 2 + view.panX;
+      const cy = H / 2 + view.panY;
+      const R = Math.min(W, H) * 0.44 * view.zoom;
+
+      const lat = parseFloat(latInput.value) || 50.86;
+      const lon = parseFloat(lonInput.value) || 4.63;
+      const jd = toJulianDay(simDate);
+      const d = jd - 2451545.0;
+      const lst = getLST(jd, lon);
+
+      ctx.clearRect(0, 0, W, H);
+
+      // Donkere hemelkoepel
+      const grad = ctx.createRadialGradient(cx, cy, R * 0.05, cx, cy, R * 1.05);
+      grad.addColorStop(0, "#0b1430");
+      grad.addColorStop(1, "#040711");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(cx, cy, R, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, R, 0, Math.PI * 2);
+      ctx.clip();
+
+      // Coördinatenraster (alt/az)
+      if (showGrid.checked) {
+        ctx.strokeStyle = "rgba(120, 150, 220, 0.14)";
+        ctx.lineWidth = 1;
+        [30, 60].forEach(alt => {
+          const r = R * Math.tan((90 - alt) * DEG / 2);
+          ctx.beginPath();
+          ctx.arc(cx, cy, r, 0, Math.PI * 2);
+          ctx.stroke();
+        });
+        for (let az = 0; az < 360; az += 45) {
+          const p = project(0, az, cx, cy, R);
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.lineTo(p.x, p.y);
+          ctx.stroke();
+        }
+      }
+
+      // Hemelequator
+      if (showEquator.checked) {
+        drawCircleOnSky(ra => {
+          const h = eqToHoriz(ra, 0, lat, lst);
+          return { ...project(h.alt, h.az, cx, cy, R), alt: h.alt };
+        }, "rgba(110, 168, 254, 0.35)", true);
+      }
+
+      // Ecliptica
+      if (showEcliptic.checked) {
+        drawCircleOnSky(l => {
+          const eq = eclToEq(l, 0);
+          const h = eqToHoriz(eq.ra, eq.dec, lat, lst);
+          return { ...project(h.alt, h.az, cx, cy, R), alt: h.alt };
+        }, "rgba(255, 209, 102, 0.4)", true);
+      }
+
+      // Achtergrondsterren
+      for (const s of bgStars) {
+        const h = eqToHoriz(s.ra, s.dec, lat, lst);
+        if (h.alt <= 0) continue;
+        const p = project(h.alt, h.az, cx, cy, R);
+        ctx.fillStyle = `rgba(230, 240, 255, ${s.alpha})`;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, s.mag, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Sterrenbeelden
+      if (showConstellations.checked) {
+        ctx.strokeStyle = "rgba(140, 180, 255, 0.45)";
+        ctx.lineWidth = 1.2;
+        for (const c of constellations) {
+          const pts = c.stars.map(([raH, dec]) => {
+            const h = eqToHoriz(raH * 15, dec, lat, lst);
+            return { ...project(h.alt, h.az, cx, cy, R), alt: h.alt };
+          });
+
+          ctx.beginPath();
+          for (const [a, b] of c.lines) {
+            if (pts[a].alt > -5 && pts[b].alt > -5) {
+              ctx.moveTo(pts[a].x, pts[a].y);
+              ctx.lineTo(pts[b].x, pts[b].y);
+            }
+          }
+          ctx.stroke();
+
+          let sumX = 0, sumY = 0, vis = 0;
+          for (const pt of pts) {
+            if (pt.alt <= 0) continue;
+            sumX += pt.x; sumY += pt.y; vis++;
+            ctx.fillStyle = "#ffffff";
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, 2.4, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          if (showConstLabels.checked && vis > 0) {
+            ctx.fillStyle = "rgba(180, 205, 255, 0.85)";
+            ctx.font = "11px system-ui, sans-serif";
+            ctx.textAlign = "center";
+            ctx.fillText(c.name, sumX / vis, sumY / vis - 8);
+          }
+        }
+      }
+
+      // Klikbare hemellichamen verzamelen
+      renderedTargets = [];
+      const sun = getSunPos(d);
+      const moon = getMoonPos(d, sun.lon);
+
+      // Zon
+      const sunH = eqToHoriz(sun.ra, sun.dec, lat, lst);
+      if (sunH.alt > -5) {
+        const p = project(sunH.alt, sunH.az, cx, cy, R);
+        ctx.fillStyle = "#ffd166";
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#ffe599";
+        ctx.font = "12px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("Zon", p.x, p.y - 12);
+        renderedTargets.push({ x: p.x, y: p.y, r: 12, name: "Zon", desc: `Onze ster.\nHoogte: ${sunH.alt.toFixed(1)}° • Azimut: ${sunH.az.toFixed(1)}°` });
+      }
+
+      // Maan (met schijngestalte)
+      const moonH = eqToHoriz(moon.ra, moon.dec, lat, lst);
+      if (moonH.alt > -5) {
+        const p = project(moonH.alt, moonH.az, cx, cy, R);
+        ctx.save();
+        ctx.fillStyle = "#e8ecf4";
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 6.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+        ctx.fillStyle = "#dce6f7";
+        ctx.font = "12px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(`Maan (${Math.round(moon.illum * 100)}%)`, p.x, p.y - 11);
+        renderedTargets.push({
+          x: p.x, y: p.y, r: 12,
+          name: "Maan",
+          desc: `Verlicht: ${Math.round(moon.illum * 100)}%\nHoogte: ${moonH.alt.toFixed(1)}° • Azimut: ${moonH.az.toFixed(1)}°`
+        });
+      }
+
+      // Planeten
+      if (showPlanets.checked) {
+        for (const pl of planetsDef) {
+          const eq = getPlanetPos(pl, d, sun);
+          const h = eqToHoriz(eq.ra, eq.dec, lat, lst);
+          if (h.alt <= -2) continue;
+          const p = project(h.alt, h.az, cx, cy, R);
+          ctx.fillStyle = pl.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, pl.size, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = pl.color;
+          ctx.font = "12px system-ui, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(pl.name, p.x, p.y - (pl.size + 6));
+
+          renderedTargets.push({
+            x: p.x, y: p.y, r: Math.max(12, pl.size + 6),
+            name: pl.name,
+            desc: `${pl.desc}\nHoogte: ${h.alt.toFixed(1)}° • Azimut: ${h.az.toFixed(1)}°`
+          });
+        }
+      }
+
+      ctx.restore();
+
+      // Horizon-rand & windrichtingen
+      ctx.strokeStyle = "rgba(140, 170, 255, 0.45)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, R, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = "#9fb3e6";
+      ctx.font = "bold 12px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("N", cx, cy - R - 10);
+      ctx.fillText("Z", cx, cy + R + 18);
+      ctx.fillText("O", cx + R + 14, cy + 4);
+      ctx.fillText("W", cx - R - 14, cy + 4);
+
+      requestAnimationFrame(render);
+    }
+
+    // Interacties
+    toggleControlsBtn.addEventListener("click", () => {
+      controlsDrawer.classList.toggle("open");
+      toggleControlsBtn.classList.toggle("active");
+    });
+
+    playPauseBtn.addEventListener("click", () => {
+      playing = !playing;
+      playPauseBtn.textContent = playing ? "⏸" : "▶";
+      playPauseBtn.classList.toggle("active", playing);
+    });
+
+    rewindBtn.addEventListener("click", () => {
+      speedIdx = Math.max(0, speedIdx - 1);
+    });
+
+    forwardBtn.addEventListener("click", () => {
+      speedIdx = Math.min(speeds.length - 1, speedIdx + 1);
+    });
+
+    nowBtn.addEventListener("click", () => {
+      simDate = new Date();
+      speedIdx = 5;
+      playing = true;
+      playPauseBtn.textContent = "⏸";
+      playPauseBtn.classList.add("active");
+    });
+
+    resetViewBtn.addEventListener("click", () => {
+      view = { panX: 0, panY: 0, zoom: 1.0 };
+    });
+
+    closeInfoBtn.addEventListener("click", () => {
+      infoCard.classList.remove("open");
+    });
+
+    canvas.addEventListener("mousedown", e => {
+      dragging = true;
+      dragStart = { x: e.clientX - view.panX, y: e.clientY - view.panY };
+    });
+    window.addEventListener("mousemove", e => {
+      if (!dragging) return;
+      view.panX = e.clientX - dragStart.x;
+      view.panY = e.clientY - dragStart.y;
+    });
+    window.addEventListener("mouseup", () => {
+      dragging = false;
+    });
+
+    canvas.addEventListener("wheel", e => {
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? 1.12 : 0.89;
+      view.zoom = Math.max(0.6, Math.min(4.5, view.zoom * factor));
+    }, { passive: false });
+
+    canvas.addEventListener("click", e => {
+      const rect = canvas.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+      const hit = renderedTargets.find(t => Math.hypot(t.x - mx, t.y - my) <= t.r);
+      if (hit) {
+        infoTitle.textContent = hit.name;
+        infoBody.innerText = hit.desc;
+        infoCard.classList.add("open");
+      }
+    });
+
+    requestAnimationFrame(render);
+  </script>
+  <!-- Laad het gedeelde menu-script in -->
+    <script src="menu.js"></script>
+</body>
+</html>
